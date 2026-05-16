@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections import defaultdict
 from typing import Any
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 
 from nps_platform.api.db_readers import branch_condition_label
 from nps_platform.constants import RESPONSE_MONTH_COLUMN
@@ -55,22 +55,28 @@ class SurveyContextService:
             node_ids = [node.id for node in nodes]
             options_by_node = self._options_by_node(session, node_ids)
             reached_by_node = self._reached_by_node(session, response_ids, node_ids)
-            edges = list(
-                session.scalars(
-                    select(QuestionEdge)
-                    .where(QuestionEdge.survey_version_id.in_(survey_version_ids))
-                    .order_by(QuestionEdge.survey_version_id)
+            edges = (
+                list(
+                    session.scalars(
+                        select(QuestionEdge)
+                        .where(
+                            QuestionEdge.survey_version_id.in_(survey_version_ids),
+                            QuestionEdge.source_question_id.in_(node_ids),
+                            QuestionEdge.target_question_id.in_(node_ids),
+                        )
+                        .order_by(QuestionEdge.survey_version_id)
+                    )
                 )
+                if node_ids
+                else []
             )
             links = (
                 list(
                     session.scalars(
                         select(SurveyQuestionLink)
                         .where(
-                            or_(
-                                SurveyQuestionLink.source_question_id.in_(node_ids),
-                                SurveyQuestionLink.target_question_id.in_(node_ids),
-                            )
+                            SurveyQuestionLink.source_question_id.in_(node_ids),
+                            SurveyQuestionLink.target_question_id.in_(node_ids),
                         )
                         .order_by(SurveyQuestionLink.link_type)
                     )
