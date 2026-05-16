@@ -145,7 +145,7 @@ export function RawDataBrowserPage({ month, page }: RawDataBrowserPageProps) {
           <span>用于验证指标、选项分布与主观文本证据</span>
         </div>
         {rows.length ? (
-          <AnalyticsGrid rows={rows} columns={columns} height={620} />
+          <AnalyticsGrid rows={rows} columns={columns} height={680} />
         ) : (
           <div className="empty-state">
             <strong>暂无原始答案行</strong>
