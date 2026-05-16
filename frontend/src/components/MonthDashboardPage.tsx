@@ -172,7 +172,7 @@ export function MonthDashboardPage({
         </article>
       </section>
 
-      <section className="split-layout">
+      <section className="analysis-stack" aria-label="月度分析主线">
         <div className="panel">
           <div className="panel-head">
             <div>
@@ -182,7 +182,7 @@ export function MonthDashboardPage({
             <span>{formatInteger(dashboard?.board_metrics.length)} 个指标</span>
           </div>
           {hasBoardMetrics ? (
-            <UniversalChart buckets={chartBuckets} series={chartSeries} height={340} />
+            <UniversalChart buckets={chartBuckets} series={chartSeries} height={380} />
           ) : (
             <EmptyState title="暂无板块指标" text="当前月份还没有可比较的板块级指标。" />
           )}
@@ -197,7 +197,7 @@ export function MonthDashboardPage({
             <span>点击行进入分析</span>
           </div>
           {boardRows.length ? (
-            <AnalyticsGrid rows={boardRows} columns={columns} height={340} onRowClick={onSelectBoard} />
+            <AnalyticsGrid rows={boardRows} columns={columns} height={460} onRowClick={onSelectBoard} />
           ) : (
             <EmptyState title="暂无板块对象" text="当前月份未返回 analysis_level 为 board 的分析对象。" />
           )}
