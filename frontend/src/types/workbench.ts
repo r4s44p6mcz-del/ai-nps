@@ -107,6 +107,32 @@ export type HarnessLink = {
   context: Record<string, unknown>;
 };
 
+export type SemanticRunRequest = {
+  dry_run?: boolean;
+  max_samples?: number;
+  provider?: string | null;
+  model_name?: string | null;
+};
+
+export type SemanticRunResponse = {
+  task_id: string;
+  run_id: string;
+  raw_output_id?: string | null;
+  period_key: string;
+  analysis_object_id: string;
+  semantic_question_id: string;
+  semantic_question_name: string;
+  status: string;
+  dry_run: boolean;
+  text_count: number;
+  input_sample_count: number;
+  parsed_item_count: number;
+  provider: string;
+  model_name: string;
+  harness_trace_url: string;
+  warnings: string[];
+};
+
 export type MonthSummary = {
   period_key: string;
   response_count: number;

@@ -1268,6 +1268,10 @@ blockquote {
   gap: 8px;
 }
 
+.analysis-detail-title .analysis-detail-actions {
+  margin-left: auto;
+}
+
 .analysis-detail-meta {
   display: flex;
   flex-wrap: wrap;

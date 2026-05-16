@@ -7,6 +7,7 @@ import {
   fetchMonths,
   fetchRawAnswers,
   fetchSurveyContext,
+  runAnalysisObjectSemantic,
 } from "./api";
 import { BoardWorkbenchPage } from "./components/BoardWorkbenchPage";
 import { HarnessDrawer } from "./components/HarnessDrawer";
@@ -44,6 +45,8 @@ export default function App() {
   const [harnessDrawerOpen, setHarnessDrawerOpen] = useState(false);
   const [harnessTrace, setHarnessTrace] = useState<HarnessTraceDetail | null>(null);
   const [harnessError, setHarnessError] = useState<string | null>(null);
+  const [semanticRunning, setSemanticRunning] = useState(false);
+  const [semanticRunError, setSemanticRunError] = useState<string | null>(null);
   const [tab, setTab] = useState<AppTab>("dashboard");
   const [surveyDrawerOpen, setSurveyDrawerOpen] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -98,6 +101,7 @@ export default function App() {
     setAnalysisDetailError(null);
     setHarnessTrace(null);
     setHarnessError(null);
+    setSemanticRunError(null);
 
     Promise.all([fetchMonthDashboard(selectedMonth), fetchAnalysisObjects(selectedMonth)])
       .then(([nextDashboard, nextObjects]) => {
@@ -128,12 +132,14 @@ export default function App() {
       setAnalysisDetail(null);
       setAnalysisDetailLoading(false);
       setAnalysisDetailError(null);
+      setSemanticRunError(null);
       return;
     }
 
     let ignore = false;
     setAnalysisDetailLoading(true);
     setAnalysisDetailError(null);
+    setSemanticRunError(null);
     setAnalysisDetail(null);
 
     fetchAnalysisObjectDetail(selectedMonth, selectedDetailObjectId)
@@ -225,6 +231,22 @@ export default function App() {
     setHarnessError(null);
   }
 
+  function refreshAnalysisDetail(objectId: string) {
+    if (!selectedMonth) return Promise.resolve(null);
+    setAnalysisDetailLoading(true);
+    setAnalysisDetailError(null);
+    return fetchAnalysisObjectDetail(selectedMonth, objectId)
+      .then((detail) => {
+        setAnalysisDetail(detail);
+        return detail;
+      })
+      .catch((requestError: unknown) => {
+        setAnalysisDetailError(getErrorMessage(requestError, "分析对象详情加载失败"));
+        return null;
+      })
+      .finally(() => setAnalysisDetailLoading(false));
+  }
+
   function handleOpenDetailHarness() {
     setHarnessDrawerOpen(true);
     setHarnessTrace(null);
@@ -236,6 +258,28 @@ export default function App() {
     fetchLlmHarnessTrace(taskId).then(setHarnessTrace).catch((requestError: unknown) => {
       setHarnessError(getErrorMessage(requestError, "Harness 追踪加载失败"));
     });
+  }
+
+  function handleRunSemantic() {
+    if (!selectedMonth || !selectedDetailObjectId) return;
+    const objectId = selectedDetailObjectId;
+    setSemanticRunning(true);
+    setSemanticRunError(null);
+    setHarnessError(null);
+
+    runAnalysisObjectSemantic(selectedMonth, objectId, { max_samples: 80 })
+      .then((result) =>
+        refreshAnalysisDetail(objectId).then(() =>
+          fetchLlmHarnessTrace(result.task_id).then((trace) => {
+            setHarnessTrace(trace);
+            setHarnessDrawerOpen(true);
+          }),
+        ),
+      )
+      .catch((requestError: unknown) => {
+        setSemanticRunError(getErrorMessage(requestError, "语义分析运行失败"));
+      })
+      .finally(() => setSemanticRunning(false));
   }
 
   return (
@@ -291,8 +335,11 @@ export default function App() {
           detail={analysisDetail}
           detailLoading={analysisDetailLoading}
           detailError={analysisDetailError}
+          semanticRunning={semanticRunning}
+          semanticRunError={semanticRunError}
           onSelectObject={handleSelectObject}
           onOpenHarness={handleOpenDetailHarness}
+          onRunSemantic={handleRunSemantic}
         />
       ) : null}
 

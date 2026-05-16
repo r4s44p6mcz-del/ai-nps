@@ -10,6 +10,8 @@ import type {
   QuestionSummary,
   RawAnswerPage,
   ScopeSummary,
+  SemanticRunRequest,
+  SemanticRunResponse,
   SurveyContextResponse,
   SurveyTreeResponse,
 } from "./types/workbench";
@@ -122,6 +124,26 @@ export function fetchAnalysisObjectDetail(periodKey: string, objectId: string) {
     `/api/months/${encodeURIComponent(periodKey)}/analysis-objects/${encodeURIComponent(objectId)}/detail`,
     "Failed to fetch analysis object detail",
   );
+}
+
+export async function runAnalysisObjectSemantic(
+  periodKey: string,
+  objectId: string,
+  payload: SemanticRunRequest = {},
+) {
+  const response = await fetch(
+    `${API_BASE}/api/months/${encodeURIComponent(periodKey)}/analysis-objects/${encodeURIComponent(objectId)}/semantic-runs`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    },
+  );
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(detail || "Failed to run semantic analysis");
+  }
+  return response.json() as Promise<SemanticRunResponse>;
 }
 
 export function fetchSurveyContext(periodKey: string) {

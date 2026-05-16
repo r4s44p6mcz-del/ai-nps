@@ -16,8 +16,11 @@ type BoardWorkbenchPageProps = {
   detail: AnalysisObjectDetailResponse | null;
   detailLoading: boolean;
   detailError: string | null;
+  semanticRunning: boolean;
+  semanticRunError: string | null;
   onSelectObject: (object: AnalysisObjectSummary) => void;
   onOpenHarness: () => void;
+  onRunSemantic: () => void;
 };
 
 export function BoardWorkbenchPage({
@@ -27,8 +30,11 @@ export function BoardWorkbenchPage({
   detail,
   detailLoading,
   detailError,
+  semanticRunning,
+  semanticRunError,
   onSelectObject,
   onOpenHarness,
+  onRunSemantic,
 }: BoardWorkbenchPageProps) {
   const boardObjects = useMemo(
     () => objects.filter((item) => item.analysis_level === "board"),
@@ -152,7 +158,10 @@ export function BoardWorkbenchPage({
           detail={detail}
           loading={detailLoading}
           error={detailError}
+          semanticRunning={semanticRunning}
+          semanticRunError={semanticRunError}
           onOpenHarness={onOpenHarness}
+          onRunSemantic={onRunSemantic}
         />
 
         <div className="panel">

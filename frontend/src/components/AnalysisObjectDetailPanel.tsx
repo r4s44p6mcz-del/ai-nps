@@ -4,7 +4,10 @@ type AnalysisObjectDetailPanelProps = {
   detail: AnalysisObjectDetailResponse | null;
   loading: boolean;
   error: string | null;
+  semanticRunning: boolean;
+  semanticRunError: string | null;
   onOpenHarness: () => void;
+  onRunSemantic: () => void;
 };
 
 const SCORE_LABELS: Record<string, string> = {
@@ -21,7 +24,10 @@ export function AnalysisObjectDetailPanel({
   detail,
   loading,
   error,
+  semanticRunning,
+  semanticRunError,
   onOpenHarness,
+  onRunSemantic,
 }: AnalysisObjectDetailPanelProps) {
   if (!detail && !loading && !error) {
     return (
@@ -53,6 +59,10 @@ export function AnalysisObjectDetailPanel({
 
       {loading ? <div className="analysis-status">正在生成对象详情...</div> : null}
       {error ? <div className="analysis-status analysis-status--error">{error}</div> : null}
+      {semanticRunning ? <div className="analysis-status">正在运行语义分析...</div> : null}
+      {semanticRunError ? (
+        <div className="analysis-status analysis-status--error">{semanticRunError}</div>
+      ) : null}
 
       {detail ? (
         <div className="analysis-detail-body">
@@ -144,7 +154,17 @@ export function AnalysisObjectDetailPanel({
                 <h3>LLM 语义聚类</h3>
                 <p>遵循单月、单主观题的渐进暴露原则，保留调用单元、任务和聚类结果之间的透明连接。</p>
               </div>
-              <StatusPill available={detail.semantic_summary.available} />
+              <div className="analysis-detail-actions">
+                <button
+                  className="nps-secondary-button"
+                  type="button"
+                  disabled={semanticRunning || !detail.semantic_summary.unit}
+                  onClick={onRunSemantic}
+                >
+                  {detail.semantic_summary.llm_task_id ? "重跑语义分析" : "运行语义分析"}
+                </button>
+                <StatusPill available={detail.semantic_summary.available} />
+              </div>
             </div>
             <dl className="analysis-detail-kv">
               <dt>语义题目</dt>
