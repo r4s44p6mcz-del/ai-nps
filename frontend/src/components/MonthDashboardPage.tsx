@@ -153,7 +153,7 @@ export function MonthDashboardPage({
         <article className="metric-card metric-card--primary">
           <span>整体 NPS 化指标</span>
           <strong>{formatPercentPoint(overall?.nps_like)}</strong>
-          <small>{formatInteger(overall?.n ?? dashboard?.response_count ?? 0)} 样本</small>
+          <small>{formatInteger(overall?.n ?? dashboard?.response_count)} 样本</small>
         </article>
         <article className="metric-card">
           <span>Promoter</span>

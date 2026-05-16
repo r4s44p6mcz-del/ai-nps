@@ -58,6 +58,8 @@ export default function App() {
     setLoading(true);
     setError(null);
     setSelectedBoardId(null);
+    setDashboard(null);
+    setObjects([]);
 
     Promise.all([fetchMonthDashboard(selectedMonth), fetchAnalysisObjects(selectedMonth)])
       .then(([nextDashboard, nextObjects]) => {
