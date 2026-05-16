@@ -85,6 +85,27 @@ def test_workbench_month_dashboard_and_analysis_object_apis():
     assert any(item["analysis_level"] == "board" for item in objects)
 
 
+def test_analysis_object_detail_api_returns_bundle_driver_semantic_and_harness():
+    client = TestClient(create_app())
+    period_key = client.get("/api/months").json()[0]["period_key"]
+    objects = client.get(f"/api/months/{period_key}/analysis-objects").json()
+    detail_object = next(item for item in objects if item["display_name"] == "续航补能评分")
+
+    response = client.get(
+        f"/api/months/{period_key}/analysis-objects/{detail_object['object_id']}/detail"
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["period_key"] == period_key
+    assert body["object"]["display_name"] == "续航补能评分"
+    assert body["answer_bundle"]["question"]["display_name"] == "续航补能评分"
+    assert "available" in body["driver_result"]
+    assert "available" in body["semantic_summary"]
+    assert "evidence" in body["evidence_set"]
+    assert "transparent_fields" in body["harness"]
+
+
 def test_workbench_month_survey_context_and_raw_answer_apis():
     client = TestClient(create_app())
     period_key = client.get("/api/months").json()[0]["period_key"]

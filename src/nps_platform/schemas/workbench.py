@@ -122,6 +122,37 @@ class EvidenceSetResponse(BaseModel):
     issue_candidates: list[dict[str, Any]]
 
 
+class AnalysisAvailability(BaseModel):
+    available: bool
+    reason: str | None = None
+
+
+class DriverResultSummary(BaseModel):
+    available: bool
+    reason: str | None = None
+    target_question_id: str | None = None
+    target_display_name: str | None = None
+    feature_count: int = 0
+    result: dict[str, Any] | None = None
+
+
+class SemanticSummary(BaseModel):
+    available: bool
+    reason: str | None = None
+    unit: dict[str, Any] | None = None
+    llm_task_id: str | None = None
+    item_count: int = 0
+    themes: list[dict[str, Any]]
+
+
+class HarnessLink(BaseModel):
+    available: bool
+    reason: str | None = None
+    llm_task_id: str | None = None
+    transparent_fields: list[str]
+    context: dict[str, Any]
+
+
 class MonthSummary(BaseModel):
     period_key: str
     response_count: int
@@ -144,6 +175,16 @@ class AnalysisObjectSummary(BaseModel):
     has_text: bool
     reached_count: int
     answered_count: int
+
+
+class AnalysisObjectDetailResponse(BaseModel):
+    period_key: str
+    object: AnalysisObjectSummary
+    answer_bundle: AnswerBundleResponse
+    driver_result: DriverResultSummary
+    semantic_summary: SemanticSummary
+    evidence_set: EvidenceSetResponse
+    harness: HarnessLink
 
 
 class MetricSnapshot(BaseModel):

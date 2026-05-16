@@ -4,6 +4,7 @@ from fastapi import APIRouter, HTTPException, Query
 
 from nps_platform.config import Settings
 from nps_platform.schemas.workbench import (
+    AnalysisObjectDetailResponse,
     AnalysisObjectSummary,
     AnswerBundleResponse,
     EvidenceSetResponse,
@@ -17,6 +18,7 @@ from nps_platform.schemas.workbench import (
     SurveyContextResponse,
     SurveyTreeResponse,
 )
+from nps_platform.services.analysis_details import AnalysisDetailService
 from nps_platform.services.analysis_objects import AnalysisObjectService
 from nps_platform.services.model_runs import ModelRunService
 from nps_platform.services.months import MonthService
@@ -37,6 +39,10 @@ def month_service() -> MonthService:
 
 def analysis_object_service() -> AnalysisObjectService:
     return AnalysisObjectService(Settings().database_url)
+
+
+def analysis_detail_service() -> AnalysisDetailService:
+    return AnalysisDetailService(Settings().database_url)
 
 
 def survey_context_service() -> SurveyContextService:
@@ -101,6 +107,17 @@ def list_raw_answers(
 @router.get("/months/{period_key}/analysis-objects", response_model=list[AnalysisObjectSummary])
 def list_analysis_objects(period_key: str) -> list[AnalysisObjectSummary]:
     return analysis_object_service().list_objects(period_key)
+
+
+@router.get(
+    "/months/{period_key}/analysis-objects/{object_id}/detail",
+    response_model=AnalysisObjectDetailResponse,
+)
+def get_analysis_object_detail(period_key: str, object_id: str) -> AnalysisObjectDetailResponse:
+    try:
+        return analysis_detail_service().get_detail(period_key, object_id)
+    except ValueError as exc:
+        raise not_found(exc) from exc
 
 
 @router.get("/scopes/{scope_id}/summary", response_model=ScopeSummary)
