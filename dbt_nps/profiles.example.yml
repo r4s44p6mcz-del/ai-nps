@@ -1,0 +1,12 @@
+dbt_nps:
+  target: dev
+  outputs:
+    dev:
+      type: postgres
+      host: localhost
+      user: postgres
+      password: postgres
+      port: 5432
+      dbname: nps
+      schema: dbt_nps
+      threads: 4

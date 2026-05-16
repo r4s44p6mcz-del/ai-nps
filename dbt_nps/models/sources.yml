@@ -1,0 +1,29 @@
+version: 2
+
+sources:
+  - name: raw
+    schema: raw
+    tables:
+      - name: excel_row
+      - name: import_sheet
+      - name: import_file
+  - name: core
+    schema: core
+    tables:
+      - name: question_node
+      - name: question_edge
+      - name: response
+      - name: answer_score
+      - name: answer_choice
+      - name: answer_text
+  - name: semantic
+    schema: semantic
+    tables:
+      - name: analysis_node
+      - name: analysis_edge
+  - name: analytics
+    schema: analytics
+    tables:
+      - name: evidence_item
+      - name: issue_card
+      - name: issue_card_evidence
