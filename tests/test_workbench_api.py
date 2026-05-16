@@ -1,6 +1,10 @@
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 from nps_platform.api.app import create_app
+from nps_platform.config import Settings
+from nps_platform.db import make_session_factory
+from nps_platform.models.ai import LlmTask
 
 
 def _active_scope(client: TestClient) -> dict:
@@ -97,9 +101,44 @@ def test_workbench_month_survey_context_and_raw_answer_apis():
     assert raw_answers["rows"]
 
 
+def test_workbench_harness_trace_api_returns_llm_task_detail():
+    client = TestClient(create_app())
+    task_id = _llm_task_id()
+
+    response = client.get(f"/api/harness/llm-tasks/{task_id}")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["task_id"] == task_id
+    assert body["prompt_template"]
+    assert body["input_scope"]["max_concurrency"] >= 1
+    assert body["raw_output_id"]
+    assert body["raw_output_count"] >= 1
+    assert body["raw_input"]
+    assert body["raw_output"]
+    assert body["parsed_output"]["item_count"] >= 0
+    assert "parsed_output" in body["transparent_fields"]
+
+
+def test_workbench_harness_trace_api_returns_404_for_unknown_task():
+    client = TestClient(create_app())
+
+    response = client.get("/api/harness/llm-tasks/00000000-0000-0000-0000-000000000000")
+
+    assert response.status_code == 404
+
+
 def test_workbench_scope_endpoints_return_404_for_unknown_scope():
     client = TestClient(create_app())
 
     response = client.get("/api/scopes/unknown/modules")
 
     assert response.status_code == 404
+
+
+def _llm_task_id() -> str:
+    session_factory = make_session_factory(Settings().database_url)
+    with session_factory() as session:
+        task_id = session.scalar(select(LlmTask.id).order_by(LlmTask.id).limit(1))
+        assert task_id is not None
+        return task_id

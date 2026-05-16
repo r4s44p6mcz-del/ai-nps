@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from sqlalchemy import select
+from typing import Any
+
+from sqlalchemy import func, select
 
 from nps_platform.db import make_session_factory
 from nps_platform.models.ai import (
@@ -9,6 +11,7 @@ from nps_platform.models.ai import (
     ModelRegistry,
     PipelineNodeRun,
     PromptTemplate,
+    SemanticExtraction,
 )
 from nps_platform.schemas.workbench import HarnessTraceDetail
 
@@ -38,9 +41,15 @@ class ModelRunService:
                 if task.pipeline_node_run_id is not None
                 else None
             )
+            raw_output_count = session.scalar(
+                select(func.count(LlmRawOutput.id)).where(LlmRawOutput.llm_task_id == task.id)
+            ) or 0
             raw_output = session.scalars(
-                select(LlmRawOutput).where(LlmRawOutput.llm_task_id == task.id)
+                select(LlmRawOutput)
+                .where(LlmRawOutput.llm_task_id == task.id)
+                .order_by(LlmRawOutput.id.desc())
             ).first()
+            parsed_output = self._parsed_output(session, raw_output.id) if raw_output else None
 
             input_scope = {
                 **task.input_scope_json,
@@ -51,6 +60,8 @@ class ModelRunService:
             return HarnessTraceDetail(
                 run_id=node_run.pipeline_run_id if node_run else None,
                 task_id=task.id,
+                raw_output_id=raw_output.id if raw_output else None,
+                raw_output_count=raw_output_count,
                 tool_key=node_run.node_key if node_run else task.task_key,
                 model_provider=model.provider if model else None,
                 model_name=model.model_name if model else None,
@@ -58,7 +69,7 @@ class ModelRunService:
                 input_scope=input_scope,
                 raw_input=raw_output.raw_input_json if raw_output else None,
                 raw_output=raw_output.raw_output_json if raw_output else None,
-                parsed_output=raw_output.raw_output_json if raw_output else None,
+                parsed_output=parsed_output,
                 transparent_fields=[
                     "input_scope",
                     "prompt_template",
@@ -72,3 +83,21 @@ class ModelRunService:
                 ],
                 can_rerun=True,
             )
+
+    @staticmethod
+    def _parsed_output(session, raw_output_id: str) -> dict[str, Any]:
+        rows = session.execute(
+            select(SemanticExtraction.extraction_json, SemanticExtraction.confidence)
+            .where(SemanticExtraction.llm_raw_output_id == raw_output_id)
+            .order_by(SemanticExtraction.id)
+        ).all()
+        return {
+            "items": [
+                {
+                    **extraction_json,
+                    "confidence": confidence,
+                }
+                for extraction_json, confidence in rows
+            ],
+            "item_count": len(rows),
+        }

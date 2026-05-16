@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from typing import Any
 
 REQUIRED_FIELDS = {
@@ -77,9 +78,12 @@ def _is_missing(value: Any) -> bool:
 
 def _to_float(value: Any) -> float:
     try:
-        return float(value)
+        parsed = float(value)
     except (TypeError, ValueError):
         return 0.0
+    if not math.isfinite(parsed):
+        return 0.0
+    return min(1.0, max(0.0, parsed))
 
 
 def _to_clean_string(value: Any) -> str:

@@ -100,6 +100,8 @@ class ModelRunSummary(BaseModel):
 class HarnessTraceDetail(BaseModel):
     run_id: str | None = None
     task_id: str | None = None
+    raw_output_id: str | None = None
+    raw_output_count: int = 0
     tool_key: str
     model_provider: str | None = None
     model_name: str | None = None

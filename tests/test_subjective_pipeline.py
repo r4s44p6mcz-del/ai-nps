@@ -78,3 +78,42 @@ def test_parse_subjective_output_strips_text_fields_and_flags_missing_values():
     assert item["confidence"] == 0.55
     assert item["missing_fields"] == ["subtheme"]
     assert item["needs_review"] is True
+
+
+def test_parse_subjective_output_sanitizes_non_finite_and_out_of_range_confidence():
+    parsed = parse_subjective_output(
+        {
+            "items": [
+                {
+                    "theme": "能耗",
+                    "subtheme": "高速",
+                    "sentiment": "negative",
+                    "severity": "high",
+                    "evidence_text": "高速能耗偏高",
+                    "confidence": "nan",
+                },
+                {
+                    "theme": "补能",
+                    "subtheme": "速度",
+                    "sentiment": "negative",
+                    "severity": "medium",
+                    "evidence_text": "充电慢",
+                    "confidence": 2,
+                },
+                {
+                    "theme": "座舱",
+                    "subtheme": "语音",
+                    "sentiment": "negative",
+                    "severity": "low",
+                    "evidence_text": "误唤醒",
+                    "confidence": -1,
+                },
+            ]
+        }
+    )
+
+    assert parsed["items"][0]["confidence"] == 0.0
+    assert parsed["items"][0]["needs_review"] is True
+    assert parsed["items"][1]["confidence"] == 1.0
+    assert parsed["items"][2]["confidence"] == 0.0
+    assert parsed["items"][2]["needs_review"] is True
