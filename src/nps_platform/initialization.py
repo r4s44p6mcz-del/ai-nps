@@ -456,6 +456,10 @@ def _persist_survey(
             ordinal=ordinal,
             confidence=profile.confidence,
             evidence_json=profile.evidence,
+            analysis_level=profile.analysis_level,
+            comparable_group=profile.comparable_group,
+            business_domain=profile.business_domain,
+            survey_path_json=profile.survey_path or [profile.display_name],
         )
         session.add(node)
         session.flush()
@@ -486,6 +490,15 @@ def _persist_survey(
                         ordinal=option_ordinal,
                     )
                 )
+
+    for profile in structure.nodes:
+        node = question_by_source[profile.source_column]
+        if profile.parent_display_name and profile.parent_display_name in question_by_display:
+            node.parent_question_id = question_by_display[profile.parent_display_name].id
+        node.analysis_level = profile.analysis_level
+        node.comparable_group = profile.comparable_group
+        node.business_domain = profile.business_domain
+        node.survey_path_json = profile.survey_path or [profile.display_name]
 
     for edge in structure.edges:
         source = question_by_display[edge.source_display_name]

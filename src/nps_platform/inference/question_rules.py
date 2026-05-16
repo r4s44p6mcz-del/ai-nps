@@ -14,6 +14,11 @@ class QuestionProfile:
     is_open_text: bool
     confidence: float
     evidence: dict[str, Any]
+    analysis_level: str = "question"
+    parent_display_name: str | None = None
+    comparable_group: str | None = None
+    business_domain: str | None = None
+    survey_path: list[str] | None = None
 
 
 MODULE_KEYWORDS: dict[str, list[str]] = {

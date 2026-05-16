@@ -1,9 +1,10 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from nps_platform.importers.excel_importer import SheetProfile
+from nps_platform.inference.analysis_hierarchy import infer_analysis_metadata
 from nps_platform.inference.path_templates import ENDURANCE_EDGE_CONDITIONS, ENDURANCE_PATH_NAMES
 from nps_platform.inference.question_rules import QuestionProfile, infer_question_profile
 
@@ -29,10 +30,23 @@ class SurveyStructure:
 
 
 def build_survey_structure(sheet: SheetProfile, period_key: str) -> SurveyStructure:
-    nodes = [
+    base_nodes = [
         infer_question_profile(column.column_name, column.sample_values)
         for column in sheet.columns
     ]
+    nodes = []
+    for node in base_nodes:
+        metadata = infer_analysis_metadata(node)
+        nodes.append(
+            replace(
+                node,
+                analysis_level=metadata.analysis_level,
+                parent_display_name=metadata.parent_display_name,
+                comparable_group=metadata.comparable_group,
+                business_domain=metadata.business_domain,
+                survey_path=metadata.survey_path,
+            )
+        )
     duplicate_display_names: dict[str, list[str]] = {}
     display_name_sources: dict[str, list[str]] = {}
     by_display_name: dict[str, QuestionProfile] = {}
