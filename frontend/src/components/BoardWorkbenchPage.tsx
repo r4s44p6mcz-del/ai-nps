@@ -31,13 +31,7 @@ export function BoardWorkbenchPage({
         item.parent_object_id === selectedBoard.object_id,
     );
 
-    if (directChildren.length) return directChildren;
-
-    return objects.filter(
-      (item) =>
-        item.object_id !== selectedBoard.object_id &&
-        item.business_domain === selectedBoard.business_domain,
-    );
+    return directChildren;
   }, [boardObjects, objects, selectedBoard]);
 
   const columns = useMemo<ColDef<AnalysisObjectSummary>[]>(
@@ -72,7 +66,7 @@ export function BoardWorkbenchPage({
   );
 
   const boardChartBuckets = useMemo(
-    () => (dashboard?.board_metrics ?? []).map((item) => ({ label: compactLabel(item.display_name) })),
+    () => (dashboard?.board_metrics ?? []).map((item) => ({ label: item.display_name })),
     [dashboard?.board_metrics],
   );
 
@@ -127,7 +121,7 @@ export function BoardWorkbenchPage({
               <p className="eyebrow">Hierarchy Drilldown</p>
               <h2>{selectedBoard ? "下级分析对象" : "板块级对象"}</h2>
             </div>
-            <span>{selectedBoard ? "直属子对象优先，业务域兜底" : "选择一个板块进入下钻"}</span>
+            <span>{selectedBoard ? "仅展示直属子对象" : "选择一个板块进入下钻"}</span>
           </div>
           {drilldownRows.length ? (
             <AnalyticsGrid
@@ -137,7 +131,7 @@ export function BoardWorkbenchPage({
               onRowClick={onSelectObject}
             />
           ) : (
-            <EmptyState title="暂无下钻对象" text="该板块当前没有直属子对象，也没有同业务域兜底对象。" />
+            <EmptyState title="暂无直属下钻对象" text="该板块当前没有可安全比较的直属子对象。" />
           )}
         </div>
 
@@ -180,11 +174,7 @@ function asNumberOrNull(value: unknown) {
 
 function toPercentPoint(value: unknown) {
   const numberValue = asNumberOrNull(value);
-  return numberValue === null ? 0 : Math.round(numberValue * 100);
-}
-
-function compactLabel(value: string) {
-  return value.length > 16 ? `${value.slice(0, 15)}...` : value;
+  return numberValue === null ? null : Math.round(numberValue * 100);
 }
 
 function formatInteger(value: unknown) {

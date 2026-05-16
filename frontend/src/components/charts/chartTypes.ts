@@ -2,7 +2,7 @@ export type ChartType = "bar" | "line" | "area";
 
 export type ChartSeries = {
   name: string;
-  data: number[];
+  data: Array<number | null>;
   color?: string;
 };
 

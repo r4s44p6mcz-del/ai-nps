@@ -50,21 +50,20 @@ export default function App() {
     if (!selectedMonth) {
       setDashboard(null);
       setObjects([]);
+      setSelectedBoardId(null);
       return;
     }
 
     let ignore = false;
     setLoading(true);
     setError(null);
+    setSelectedBoardId(null);
 
     Promise.all([fetchMonthDashboard(selectedMonth), fetchAnalysisObjects(selectedMonth)])
       .then(([nextDashboard, nextObjects]) => {
         if (ignore) return;
         setDashboard(nextDashboard);
         setObjects(nextObjects);
-        setSelectedBoardId((current) =>
-          current && nextObjects.some((item) => item.object_id === current) ? current : null,
-        );
       })
       .catch((requestError: unknown) => {
         if (ignore) return;

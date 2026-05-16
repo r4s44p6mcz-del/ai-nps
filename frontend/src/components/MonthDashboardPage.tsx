@@ -53,7 +53,7 @@ export function MonthDashboardPage({
   );
 
   const chartBuckets = useMemo(
-    () => (dashboard?.board_metrics ?? []).map((item) => ({ label: compactLabel(item.display_name) })),
+    () => (dashboard?.board_metrics ?? []).map((item) => ({ label: item.display_name })),
     [dashboard?.board_metrics],
   );
 
@@ -216,17 +216,13 @@ function EmptyState({ title, text }: { title: string; text: string }) {
   );
 }
 
-function compactLabel(value: string) {
-  return value.length > 16 ? `${value.slice(0, 15)}...` : value;
-}
-
 function asNumberOrNull(value: unknown) {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
 function toPercentPoint(value: unknown) {
   const numberValue = asNumberOrNull(value);
-  return numberValue === null ? 0 : Math.round(numberValue * 100);
+  return numberValue === null ? null : Math.round(numberValue * 100);
 }
 
 function formatPercentPoint(value: unknown) {
