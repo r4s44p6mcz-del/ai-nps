@@ -1254,6 +1254,33 @@ blockquote {
   overflow-wrap: anywhere;
 }
 
+.nps-harness-inline {
+  align-items: center;
+  background: #ffffff;
+  border: 1px solid rgba(24, 24, 24, 0.1);
+  border-radius: 8px;
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  padding: 12px 14px;
+}
+
+.nps-harness-inline h2 {
+  color: #181818;
+  font-size: 15px;
+  line-height: 1.35;
+  margin: 0;
+}
+
+.nps-harness-inline p:not(.eyebrow) {
+  color: rgba(24, 24, 24, 0.62);
+  font-size: 13px;
+  line-height: 1.55;
+  margin: 6px 0 0;
+  max-width: 760px;
+}
+
 .nps-survey-context,
 .nps-harness-drawer {
   display: grid;
@@ -1517,6 +1544,11 @@ blockquote {
   .board-context,
   .nps-raw-context {
     grid-template-columns: 1fr;
+  }
+
+  .nps-harness-inline {
+    align-items: stretch;
+    flex-direction: column;
   }
 
   .nps-header-actions {

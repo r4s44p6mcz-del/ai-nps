@@ -192,13 +192,6 @@ export default function App() {
           >
             问卷上下文
           </button>
-          <button
-            className="nps-secondary-button"
-            type="button"
-            onClick={() => setHarnessDrawerOpen(true)}
-          >
-            Harness
-          </button>
         </div>
       </header>
 
@@ -227,7 +220,13 @@ export default function App() {
         />
       ) : null}
 
-      {tab === "raw" ? <RawDataBrowserPage month={selectedMonth} page={rawAnswers} /> : null}
+      {tab === "raw" ? (
+        <RawDataBrowserPage
+          month={selectedMonth}
+          page={rawAnswers}
+          onOpenHarness={() => setHarnessDrawerOpen(true)}
+        />
+      ) : null}
 
       <SurveyContextDrawer
         open={surveyDrawerOpen}

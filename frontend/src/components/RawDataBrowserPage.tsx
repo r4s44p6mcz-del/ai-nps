@@ -8,9 +8,10 @@ type RawAnswerRow = RawAnswerPage["rows"][number];
 type RawDataBrowserPageProps = {
   month: string;
   page: RawAnswerPage | null;
+  onOpenHarness: () => void;
 };
 
-export function RawDataBrowserPage({ month, page }: RawDataBrowserPageProps) {
+export function RawDataBrowserPage({ month, page, onOpenHarness }: RawDataBrowserPageProps) {
   const rows = page?.rows ?? [];
   const columns = useMemo<ColDef<RawAnswerRow>[]>(
     () => [
@@ -119,6 +120,20 @@ export function RawDataBrowserPage({ month, page }: RawDataBrowserPageProps) {
           <span>展示答案行数</span>
           <strong>{formatInteger(rows.length)}</strong>
         </div>
+      </section>
+
+      <section className="nps-harness-inline" aria-label="模型透明度入口">
+        <div>
+          <p className="eyebrow">Harness Pattern</p>
+          <h2>模型节点透明度</h2>
+          <p>
+            当前页面保留 LLM 介入时的审计入口。只有当分析 Pipeline 进入具体模型节点后，
+            才会出现 prompt、模型、上下文和原始输出；这里不创建独立任务列表。
+          </p>
+        </div>
+        <button className="nps-secondary-button" type="button" onClick={onOpenHarness}>
+          查看透明度占位
+        </button>
       </section>
 
       <section className="panel">
