@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 
 from nps_platform.config import Settings
 from nps_platform.schemas.workbench import (
@@ -11,11 +11,15 @@ from nps_platform.schemas.workbench import (
     MonthSummary,
     ModuleSummary,
     QuestionSummary,
+    RawAnswerPage,
     ScopeSummary,
+    SurveyContextResponse,
     SurveyTreeResponse,
 )
 from nps_platform.services.analysis_objects import AnalysisObjectService
 from nps_platform.services.months import MonthService
+from nps_platform.services.raw_answers import RawAnswerService
+from nps_platform.services.survey_context import SurveyContextService
 from nps_platform.services.workbench import WorkbenchService
 
 router = APIRouter(prefix="/api", tags=["workbench"])
@@ -31,6 +35,14 @@ def month_service() -> MonthService:
 
 def analysis_object_service() -> AnalysisObjectService:
     return AnalysisObjectService(Settings().database_url)
+
+
+def survey_context_service() -> SurveyContextService:
+    return SurveyContextService(Settings().database_url)
+
+
+def raw_answer_service() -> RawAnswerService:
+    return RawAnswerService(Settings().database_url)
 
 
 def not_found(exc: ValueError) -> HTTPException:
@@ -53,6 +65,31 @@ def get_month_dashboard(period_key: str) -> MonthDashboardResponse:
         return month_service().get_dashboard(period_key)
     except ValueError as exc:
         raise not_found(exc) from exc
+
+
+@router.get("/months/{period_key}/survey-context", response_model=SurveyContextResponse)
+def get_survey_context(period_key: str) -> SurveyContextResponse:
+    try:
+        return survey_context_service().get_context(period_key)
+    except ValueError as exc:
+        raise not_found(exc) from exc
+
+
+@router.get("/months/{period_key}/raw-answers", response_model=RawAnswerPage)
+def list_raw_answers(
+    period_key: str,
+    question_id: str | None = None,
+    limit: int = Query(100, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+    include_audit: bool = False,
+) -> RawAnswerPage:
+    return raw_answer_service().list_answers(
+        period_key=period_key,
+        question_id=question_id,
+        limit=limit,
+        offset=offset,
+        include_audit=include_audit,
+    )
 
 
 @router.get("/months/{period_key}/analysis-objects", response_model=list[AnalysisObjectSummary])

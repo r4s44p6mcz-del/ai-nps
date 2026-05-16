@@ -135,3 +135,78 @@ class MonthDashboardResponse(BaseModel):
     overall: MetricSnapshot | None
     board_metrics: list[MetricSnapshot]
     data_quality_warnings: list[str]
+
+
+class SurveyOriginalQuestion(BaseModel):
+    question_id: str
+    display_name: str
+    question_type: str
+    options: list[str]
+    survey_path: list[str]
+    reached_count: int
+
+
+class SurveyOriginalSection(BaseModel):
+    section_key: str
+    display_name: str
+    questions: list[SurveyOriginalQuestion]
+
+
+class SurveyGraphNode(BaseModel):
+    id: str
+    label: str
+    analysis_level: str
+    business_domain: str
+
+
+class SurveyGraphEdge(BaseModel):
+    source: str
+    target: str
+    label: str
+    condition: dict[str, Any]
+
+
+class SurveyGraph(BaseModel):
+    nodes: list[SurveyGraphNode]
+    edges: list[SurveyGraphEdge]
+
+
+class SurveyChangeRecord(BaseModel):
+    change_type: str
+    source_question_id: str | None = None
+    target_question_id: str | None = None
+    summary: str
+    confidence: float
+
+
+class SurveyContextResponse(BaseModel):
+    period_key: str
+    original_sections: list[SurveyOriginalSection]
+    graph: SurveyGraph
+    change_history: list[SurveyChangeRecord]
+
+
+class RawAnswerRow(BaseModel):
+    response_id: str
+    source_id: str | None = None
+    period_key: str
+    survey_version_id: str
+    business_domain: str
+    survey_path: list[str]
+    question_id: str
+    question_text: str
+    answer_kind: str
+    answer_value: str | float | None = None
+    option_label: str | None = None
+    text_value: str | None = None
+    node_state: str
+    excel_row_index: int | None = None
+    excel_column_name: str | None = None
+
+
+class RawAnswerPage(BaseModel):
+    period_key: str
+    total: int
+    limit: int
+    offset: int
+    rows: list[RawAnswerRow]

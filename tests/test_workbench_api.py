@@ -79,6 +79,24 @@ def test_workbench_month_dashboard_and_analysis_object_apis():
     assert any(item["analysis_level"] == "board" for item in objects)
 
 
+def test_workbench_month_survey_context_and_raw_answer_apis():
+    client = TestClient(create_app())
+    period_key = client.get("/api/months").json()[0]["period_key"]
+
+    context_response = client.get(f"/api/months/{period_key}/survey-context")
+    assert context_response.status_code == 200
+    context = context_response.json()
+    assert context["period_key"] == period_key
+    assert context["original_sections"]
+    assert context["graph"]["nodes"]
+
+    raw_answers_response = client.get(f"/api/months/{period_key}/raw-answers?limit=5")
+    assert raw_answers_response.status_code == 200
+    raw_answers = raw_answers_response.json()
+    assert raw_answers["period_key"] == period_key
+    assert raw_answers["rows"]
+
+
 def test_workbench_scope_endpoints_return_404_for_unknown_scope():
     client = TestClient(create_app())
 
