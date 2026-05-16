@@ -52,6 +52,32 @@ def _parent_question_fk_name(inspector: Inspector) -> str | None:
     return None
 
 
+def _create_parent_question_fk() -> None:
+    op.create_foreign_key(
+        QUESTION_NODE_PARENT_FK,
+        QUESTION_NODE_TABLE,
+        QUESTION_NODE_TABLE,
+        ["parent_question_id"],
+        ["id"],
+        source_schema=SCHEMA,
+        referent_schema=SCHEMA,
+    )
+
+
+def _normalize_parent_question_fk(inspector: Inspector) -> None:
+    parent_fk_name = _parent_question_fk_name(inspector)
+    if parent_fk_name is None:
+        _create_parent_question_fk()
+    elif parent_fk_name != QUESTION_NODE_PARENT_FK:
+        op.drop_constraint(
+            parent_fk_name,
+            QUESTION_NODE_TABLE,
+            schema=SCHEMA,
+            type_="foreignkey",
+        )
+        _create_parent_question_fk()
+
+
 def _index_exists(inspector: Inspector, table_name: str, index_name: str) -> bool:
     if not _table_exists(inspector, table_name):
         return False
@@ -99,16 +125,7 @@ def upgrade() -> None:
         )
 
     inspector = _inspector()
-    if _parent_question_fk_name(inspector) is None:
-        op.create_foreign_key(
-            QUESTION_NODE_PARENT_FK,
-            QUESTION_NODE_TABLE,
-            QUESTION_NODE_TABLE,
-            ["parent_question_id"],
-            ["id"],
-            source_schema=SCHEMA,
-            referent_schema=SCHEMA,
-        )
+    _normalize_parent_question_fk(inspector)
 
     inspector = _inspector()
     if not _table_exists(inspector, SURVEY_QUESTION_LINK_TABLE):

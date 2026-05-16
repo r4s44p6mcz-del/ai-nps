@@ -1,3 +1,6 @@
+import importlib.util
+from pathlib import Path
+
 from sqlalchemy import UniqueConstraint
 
 from nps_platform.db import Base
@@ -95,3 +98,54 @@ def test_survey_question_link_question_foreign_keys():
         assert foreign_key.column.table.schema == "core"
         assert foreign_key.column.table.name == "question_node"
         assert foreign_key.column.name == "id"
+
+
+def test_p0_migration_normalizes_existing_parent_question_foreign_key(monkeypatch):
+    migration_path = (
+        Path(__file__).resolve().parents[1]
+        / "alembic"
+        / "versions"
+        / "20260516_0002_p0_analysis_contract.py"
+    )
+    spec = importlib.util.spec_from_file_location("p0_analysis_contract_migration", migration_path)
+    migration = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(migration)
+
+    operations = []
+    monkeypatch.setattr(
+        migration,
+        "_parent_question_fk_name",
+        lambda inspector: "question_node_parent_question_id_fkey",
+    )
+    monkeypatch.setattr(
+        migration.op,
+        "drop_constraint",
+        lambda *args, **kwargs: operations.append(("drop_constraint", args, kwargs)),
+    )
+    monkeypatch.setattr(
+        migration.op,
+        "create_foreign_key",
+        lambda *args, **kwargs: operations.append(("create_foreign_key", args, kwargs)),
+    )
+
+    migration._normalize_parent_question_fk(object())
+
+    assert operations == [
+        (
+            "drop_constraint",
+            ("question_node_parent_question_id_fkey", "question_node"),
+            {"schema": "core", "type_": "foreignkey"},
+        ),
+        (
+            "create_foreign_key",
+            (
+                "fk_question_node_parent_question_id",
+                "question_node",
+                "question_node",
+                ["parent_question_id"],
+                ["id"],
+            ),
+            {"source_schema": "core", "referent_schema": "core"},
+        ),
+    ]
