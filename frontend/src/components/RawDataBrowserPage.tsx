@@ -15,12 +15,27 @@ export function RawDataBrowserPage({ month, page }: RawDataBrowserPageProps) {
   const columns = useMemo<ColDef<RawAnswerRow>[]>(
     () => [
       {
-        headerName: "source_id / response_id",
-        minWidth: 220,
+        headerName: "样本",
+        minWidth: 148,
         pinned: "left",
-        valueGetter: (params) =>
-          [params.data?.source_id, params.data?.response_id].filter(isPresent).join(" / "),
-        valueFormatter: textFormatter,
+        tooltipValueGetter: (params) =>
+          [params.data?.source_id, params.data?.response_id].filter(isPresent).join(" / ") || "-",
+        valueGetter: (params) => params.data?.source_id ?? params.data?.response_id,
+        valueFormatter: (params) => formatSampleId(params.value),
+      },
+      {
+        field: "response_id",
+        headerName: "response_id",
+        minWidth: 156,
+        tooltipField: "response_id",
+        valueFormatter: (params) => formatSampleId(params.value),
+      },
+      {
+        field: "source_id",
+        headerName: "source_id",
+        minWidth: 172,
+        tooltipField: "source_id",
+        valueFormatter: (params) => formatSampleId(params.value),
       },
       { field: "period_key", headerName: "period_key", width: 124, valueFormatter: textFormatter },
       {
@@ -199,6 +214,12 @@ function formatInteger(value: unknown) {
 
 function formatPath(value: unknown) {
   return Array.isArray(value) && value.length ? value.join(" > ") : "-";
+}
+
+function formatSampleId(value: unknown) {
+  if (!isPresent(value)) return "-";
+  const text = String(value);
+  return text.length > 18 ? `...${text.slice(-14)}` : text;
 }
 
 function textFormatter(params: ValueFormatterParams<RawAnswerRow, unknown>) {
