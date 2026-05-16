@@ -1,26 +1,45 @@
 import { useEffect, useMemo, useState } from "react";
-import { fetchAnalysisObjects, fetchMonthDashboard, fetchMonths } from "./api";
+import {
+  fetchAnalysisObjects,
+  fetchMonthDashboard,
+  fetchMonths,
+  fetchRawAnswers,
+  fetchSurveyContext,
+} from "./api";
 import { BoardWorkbenchPage } from "./components/BoardWorkbenchPage";
+import { HarnessDrawer } from "./components/HarnessDrawer";
 import { MonthDashboardPage } from "./components/MonthDashboardPage";
+import { RawDataBrowserPage } from "./components/RawDataBrowserPage";
+import { SurveyContextDrawer } from "./components/SurveyContextDrawer";
 import { Tabs } from "./components/ui/Tabs";
 import type {
   AnalysisObjectSummary,
   MonthDashboardResponse,
   MonthSummary,
+  RawAnswerPage,
+  SurveyContextResponse,
 } from "./types/workbench";
 import "./styles.css";
 
-type AppTab = "dashboard" | "workbench";
+type AppTab = "dashboard" | "workbench" | "raw";
+
+const RAW_SAMPLE_LIMIT = 25;
 
 export default function App() {
   const [months, setMonths] = useState<MonthSummary[]>([]);
   const [selectedMonth, setSelectedMonth] = useState("");
   const [dashboard, setDashboard] = useState<MonthDashboardResponse | null>(null);
   const [objects, setObjects] = useState<AnalysisObjectSummary[]>([]);
+  const [surveyContext, setSurveyContext] = useState<SurveyContextResponse | null>(null);
+  const [rawAnswers, setRawAnswers] = useState<RawAnswerPage | null>(null);
   const [selectedBoardId, setSelectedBoardId] = useState<string | null>(null);
   const [tab, setTab] = useState<AppTab>("dashboard");
+  const [surveyDrawerOpen, setSurveyDrawerOpen] = useState(false);
+  const [harnessDrawerOpen, setHarnessDrawerOpen] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [auxLoading, setAuxLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [auxError, setAuxError] = useState<string | null>(null);
 
   useEffect(() => {
     let ignore = false;
@@ -50,6 +69,8 @@ export default function App() {
     if (!selectedMonth) {
       setDashboard(null);
       setObjects([]);
+      setSurveyContext(null);
+      setRawAnswers(null);
       setSelectedBoardId(null);
       return;
     }
@@ -76,6 +97,50 @@ export default function App() {
       })
       .finally(() => {
         if (!ignore) setLoading(false);
+      });
+
+    return () => {
+      ignore = true;
+    };
+  }, [selectedMonth]);
+
+  useEffect(() => {
+    if (!selectedMonth) {
+      setSurveyContext(null);
+      setRawAnswers(null);
+      setAuxError(null);
+      return;
+    }
+
+    let ignore = false;
+    setAuxLoading(true);
+    setAuxError(null);
+    setSurveyContext(null);
+    setRawAnswers(null);
+
+    Promise.allSettled([
+      fetchSurveyContext(selectedMonth),
+      fetchRawAnswers(selectedMonth, { limit: RAW_SAMPLE_LIMIT, offset: 0 }),
+    ])
+      .then(([surveyResult, rawResult]) => {
+        if (ignore) return;
+
+        if (surveyResult.status === "fulfilled") {
+          setSurveyContext(surveyResult.value);
+        }
+        if (rawResult.status === "fulfilled") {
+          setRawAnswers(rawResult.value);
+        }
+
+        const failures = [surveyResult, rawResult].filter(
+          (result) => result.status === "rejected",
+        );
+        if (failures.length) {
+          setAuxError("问卷上下文或原始答案加载失败，主驾驶舱仍可继续使用。");
+        }
+      })
+      .finally(() => {
+        if (!ignore) setAuxLoading(false);
       });
 
     return () => {
@@ -116,12 +181,31 @@ export default function App() {
           items={[
             { key: "dashboard", label: "月度驾驶舱" },
             { key: "workbench", label: "板块分析" },
+            { key: "raw", label: "原始数据" },
           ]}
         />
+        <div className="nps-header-actions" aria-label="透明上下文入口">
+          <button
+            className="nps-secondary-button"
+            type="button"
+            onClick={() => setSurveyDrawerOpen(true)}
+          >
+            问卷上下文
+          </button>
+          <button
+            className="nps-secondary-button"
+            type="button"
+            onClick={() => setHarnessDrawerOpen(true)}
+          >
+            Harness
+          </button>
+        </div>
       </header>
 
       {error ? <div className="notice error app-notice">接口请求失败：{error}</div> : null}
+      {auxError ? <div className="notice app-notice">{auxError}</div> : null}
       {loading ? <div className="notice app-notice">正在加载月度分析数据...</div> : null}
+      {auxLoading ? <div className="notice app-notice">正在加载问卷上下文与原始答案...</div> : null}
 
       {tab === "dashboard" ? (
         <MonthDashboardPage
@@ -132,14 +216,26 @@ export default function App() {
           onMonthChange={setSelectedMonth}
           onSelectBoard={handleSelectBoard}
         />
-      ) : (
+      ) : null}
+
+      {tab === "workbench" ? (
         <BoardWorkbenchPage
           selectedBoard={selectedBoard}
           objects={objects}
           dashboard={dashboard}
           onSelectObject={handleSelectObject}
         />
-      )}
+      ) : null}
+
+      {tab === "raw" ? <RawDataBrowserPage month={selectedMonth} page={rawAnswers} /> : null}
+
+      <SurveyContextDrawer
+        open={surveyDrawerOpen}
+        onClose={() => setSurveyDrawerOpen(false)}
+        context={surveyContext}
+        month={selectedMonth}
+      />
+      <HarnessDrawer open={harnessDrawerOpen} onClose={() => setHarnessDrawerOpen(false)} />
     </div>
   );
 }
