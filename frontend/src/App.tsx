@@ -1,163 +1,148 @@
 import { useEffect, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import {
-  fetchAnswerBundle,
-  fetchEvidenceSet,
-  fetchHarnessInfo,
-  fetchModules,
-  fetchQuestions,
-  fetchScopes,
-  fetchSurveyTree,
-} from "./api";
-import { AnalysisToolRail } from "./components/AnalysisToolRail";
-import { AnswerBundlePanel } from "./components/AnswerBundlePanel";
-import { EvidenceSetPanel } from "./components/EvidenceSetPanel";
-import { HarnessDrawer } from "./components/HarnessDrawer";
-import { ModuleQuestionBrowser } from "./components/ModuleQuestionBrowser";
-import { ScopeBar } from "./components/ScopeBar";
-import { SurveyTreePanel } from "./components/SurveyTreePanel";
-import { WorkbenchShell } from "./components/WorkbenchShell";
+import { fetchAnalysisObjects, fetchMonthDashboard, fetchMonths } from "./api";
+import { BoardWorkbenchPage } from "./components/BoardWorkbenchPage";
+import { MonthDashboardPage } from "./components/MonthDashboardPage";
+import { Tabs } from "./components/ui/Tabs";
+import type {
+  AnalysisObjectSummary,
+  MonthDashboardResponse,
+  MonthSummary,
+} from "./types/workbench";
+import "./styles.css";
 
-function StatusStrip({ loading, error }: { loading: boolean; error: Error | null }) {
-  if (loading) return <div className="notice">正在加载工作台数据...</div>;
-  if (error) return <div className="notice error">接口请求失败：{error.message}</div>;
-  return null;
-}
+type AppTab = "dashboard" | "workbench";
 
 export default function App() {
-  const [selectedScopeId, setSelectedScopeId] = useState<string>();
-  const [selectedModule, setSelectedModule] = useState<string>();
-  const [selectedQuestionId, setSelectedQuestionId] = useState<string>();
-  const [selectedToolKey, setSelectedToolKey] = useState<string>();
-
-  const scopes = useQuery({ queryKey: ["scopes"], queryFn: fetchScopes });
-  const modules = useQuery({
-    queryKey: ["modules", selectedScopeId],
-    queryFn: () => fetchModules(selectedScopeId!),
-    enabled: Boolean(selectedScopeId),
-  });
-  const questions = useQuery({
-    queryKey: ["questions", selectedScopeId, selectedModule],
-    queryFn: () => fetchQuestions(selectedScopeId!, selectedModule!),
-    enabled: Boolean(selectedScopeId && selectedModule),
-  });
-  const surveyTree = useQuery({
-    queryKey: ["survey-tree", selectedScopeId],
-    queryFn: () => fetchSurveyTree(selectedScopeId!),
-    enabled: Boolean(selectedScopeId),
-  });
-  const answerBundle = useQuery({
-    queryKey: ["answer-bundle", selectedScopeId, selectedQuestionId],
-    queryFn: () => fetchAnswerBundle(selectedScopeId!, selectedQuestionId!),
-    enabled: Boolean(selectedScopeId && selectedQuestionId),
-  });
-  const evidenceSet = useQuery({
-    queryKey: ["evidence-set", selectedScopeId],
-    queryFn: () => fetchEvidenceSet(selectedScopeId!),
-    enabled: Boolean(selectedScopeId),
-  });
-  const harness = useQuery({ queryKey: ["harness"], queryFn: fetchHarnessInfo });
+  const [months, setMonths] = useState<MonthSummary[]>([]);
+  const [selectedMonth, setSelectedMonth] = useState("");
+  const [dashboard, setDashboard] = useState<MonthDashboardResponse | null>(null);
+  const [objects, setObjects] = useState<AnalysisObjectSummary[]>([]);
+  const [selectedBoardId, setSelectedBoardId] = useState<string | null>(null);
+  const [tab, setTab] = useState<AppTab>("dashboard");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const firstScope = scopes.data?.[0]?.scope_id;
-    if (firstScope && (!selectedScopeId || !scopes.data?.some((scope) => scope.scope_id === selectedScopeId))) {
-      setSelectedScopeId(firstScope);
-    }
-  }, [scopes.data, selectedScopeId]);
+    let ignore = false;
+
+    setLoading(true);
+    fetchMonths()
+      .then((items) => {
+        if (ignore) return;
+        setMonths(items);
+        setSelectedMonth((current) => current || items[0]?.period_key || "");
+        setError(null);
+      })
+      .catch((requestError: unknown) => {
+        if (ignore) return;
+        setError(getErrorMessage(requestError, "月份列表加载失败"));
+      })
+      .finally(() => {
+        if (!ignore) setLoading(false);
+      });
+
+    return () => {
+      ignore = true;
+    };
+  }, []);
 
   useEffect(() => {
-    const firstModule = modules.data?.[0]?.module_key;
-    if (firstModule && (!selectedModule || !modules.data?.some((module) => module.module_key === selectedModule))) {
-      setSelectedModule(firstModule);
-      setSelectedQuestionId(undefined);
+    if (!selectedMonth) {
+      setDashboard(null);
+      setObjects([]);
+      return;
     }
-  }, [modules.data, selectedModule]);
 
-  useEffect(() => {
-    const firstQuestion = questions.data?.[0]?.question_id;
-    if (
-      firstQuestion &&
-      (!selectedQuestionId || !questions.data?.some((question) => question.question_id === selectedQuestionId))
-    ) {
-      setSelectedQuestionId(firstQuestion);
-    }
-  }, [questions.data, selectedQuestionId]);
+    let ignore = false;
+    setLoading(true);
+    setError(null);
 
-  useEffect(() => {
-    const availableTool = answerBundle.data?.available_tools.find((tool) => tool.available);
-    if (availableTool && !answerBundle.data?.available_tools.some((tool) => tool.tool_key === selectedToolKey)) {
-      setSelectedToolKey(availableTool.tool_key);
-    }
-  }, [answerBundle.data, selectedToolKey]);
+    Promise.all([fetchMonthDashboard(selectedMonth), fetchAnalysisObjects(selectedMonth)])
+      .then(([nextDashboard, nextObjects]) => {
+        if (ignore) return;
+        setDashboard(nextDashboard);
+        setObjects(nextObjects);
+        setSelectedBoardId((current) =>
+          current && nextObjects.some((item) => item.object_id === current) ? current : null,
+        );
+      })
+      .catch((requestError: unknown) => {
+        if (ignore) return;
+        setDashboard(null);
+        setObjects([]);
+        setSelectedBoardId(null);
+        setError(getErrorMessage(requestError, "月度分析数据加载失败"));
+      })
+      .finally(() => {
+        if (!ignore) setLoading(false);
+      });
 
-  const selectedTool = useMemo(
-    () => answerBundle.data?.available_tools.find((tool) => tool.tool_key === selectedToolKey),
-    [answerBundle.data, selectedToolKey],
+    return () => {
+      ignore = true;
+    };
+  }, [selectedMonth]);
+
+  const selectedBoard = useMemo(
+    () =>
+      objects.find(
+        (item) => item.object_id === selectedBoardId && item.analysis_level === "board",
+      ) ?? null,
+    [objects, selectedBoardId],
   );
 
-  const firstError =
-    [scopes.error, modules.error, questions.error, surveyTree.error, answerBundle.error, evidenceSet.error, harness.error].find(
-      Boolean,
-    ) ?? null;
-  const normalizedError = firstError instanceof Error ? firstError : null;
-  const isLoading = scopes.isLoading || modules.isLoading || surveyTree.isLoading || harness.isLoading;
-
-  function handleSelectScope(scopeId: string) {
-    setSelectedScopeId(scopeId);
-    setSelectedModule(undefined);
-    setSelectedQuestionId(undefined);
-    setSelectedToolKey(undefined);
+  function handleSelectBoard(board: AnalysisObjectSummary) {
+    setSelectedBoardId(board.object_id);
+    setTab("workbench");
   }
 
-  function handleSelectModule(moduleKey: string) {
-    setSelectedModule(moduleKey);
-    setSelectedQuestionId(undefined);
-    setSelectedToolKey(undefined);
-  }
-
-  function handleSelectQuestion(questionId: string) {
-    const question = surveyTree.data?.nodes.find((node) => node.question_id === questionId);
-    if (question?.module && question.module !== selectedModule) {
-      setSelectedModule(question.module);
+  function handleSelectObject(object: AnalysisObjectSummary) {
+    if (object.analysis_level === "board") {
+      setSelectedBoardId(object.object_id);
     }
-    setSelectedQuestionId(questionId);
-    setSelectedToolKey(undefined);
   }
 
   return (
-    <WorkbenchShell>
-      <ScopeBar scopes={scopes.data} selectedScopeId={selectedScopeId} onSelectScope={handleSelectScope} />
-      <StatusStrip loading={isLoading} error={normalizedError} />
-
-      <div className="workbenchGrid">
-        <div className="primaryColumn">
-          <ModuleQuestionBrowser
-            modules={modules.data}
-            questions={questions.data}
-            selectedModule={selectedModule}
-            selectedQuestionId={selectedQuestionId}
-            loadingQuestions={questions.isFetching}
-            onSelectModule={handleSelectModule}
-            onSelectQuestion={handleSelectQuestion}
-          />
-          <SurveyTreePanel
-            tree={surveyTree.data}
-            selectedQuestionId={selectedQuestionId}
-            onSelectQuestion={handleSelectQuestion}
-          />
+    <div className="app-shell">
+      <header className="app-header">
+        <div>
+          <p className="eyebrow">AI Native NPS</p>
+          <h1>NPS 问卷管理与分析系统</h1>
         </div>
+        <Tabs
+          value={tab}
+          onChange={(value) => setTab(value as AppTab)}
+          ariaLabel="NPS 工作台页面"
+          items={[
+            { key: "dashboard", label: "月度驾驶舱" },
+            { key: "workbench", label: "板块分析" },
+          ]}
+        />
+      </header>
 
-        <div className="analysisColumn">
-          <AnswerBundlePanel bundle={answerBundle.data} />
-          <AnalysisToolRail
-            tools={answerBundle.data?.available_tools}
-            selectedToolKey={selectedToolKey}
-            onSelectTool={setSelectedToolKey}
-          />
-          <HarnessDrawer info={harness.data} bundle={answerBundle.data} selectedTool={selectedTool} />
-          <EvidenceSetPanel evidenceSet={evidenceSet.data} />
-        </div>
-      </div>
-    </WorkbenchShell>
+      {error ? <div className="notice error app-notice">接口请求失败：{error}</div> : null}
+      {loading ? <div className="notice app-notice">正在加载月度分析数据...</div> : null}
+
+      {tab === "dashboard" ? (
+        <MonthDashboardPage
+          months={months}
+          selectedMonth={selectedMonth}
+          dashboard={dashboard}
+          objects={objects}
+          onMonthChange={setSelectedMonth}
+          onSelectBoard={handleSelectBoard}
+        />
+      ) : (
+        <BoardWorkbenchPage
+          selectedBoard={selectedBoard}
+          objects={objects}
+          dashboard={dashboard}
+          onSelectObject={handleSelectObject}
+        />
+      )}
+    </div>
   );
+}
+
+function getErrorMessage(error: unknown, fallback: string) {
+  return error instanceof Error ? error.message : fallback;
 }
