@@ -32,7 +32,7 @@ def run_driver_suite(
 
     coefficients: list[dict[str, Any]] = []
     r2: float | None = None
-    if len(y) >= 3 and len(usable_feature_names) > 0:
+    if len(y) >= 3 and np.unique(y).size >= 2 and len(usable_feature_names) > 0:
         model_result = _fit_ridge(y, x_matrix, usable_feature_names)
         coefficients = model_result["coefficients"]
         r2 = model_result["r2"]

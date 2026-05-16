@@ -32,3 +32,18 @@ def test_driver_suite_does_not_promote_constant_features_as_stable_drivers():
     assert result["correlations"][0]["spearman"] is None
     assert result["model"]["r2"] is None
     assert result["stability"] == []
+
+
+def test_driver_suite_does_not_report_model_fit_for_constant_target():
+    target = np.array([5, 5, 5, 5], dtype=float)
+    features = {
+        "波动特征": np.array([1, 2, 3, 4], dtype=float),
+    }
+
+    result = run_driver_suite(target=target, features=features, bootstrap_rounds=20, random_seed=7)
+
+    assert result["correlations"][0]["pearson"] is None
+    assert result["correlations"][0]["spearman"] is None
+    assert result["model"]["r2"] is None
+    assert result["model"]["coefficients"] == []
+    assert result["stability"] == []
