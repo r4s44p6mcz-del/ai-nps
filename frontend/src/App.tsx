@@ -1,18 +1,23 @@
 import { useEffect, useMemo, useState } from "react";
 import {
+  fetchAnalysisObjectDetail,
   fetchAnalysisObjects,
+  fetchLlmHarnessTrace,
   fetchMonthDashboard,
   fetchMonths,
   fetchRawAnswers,
   fetchSurveyContext,
 } from "./api";
 import { BoardWorkbenchPage } from "./components/BoardWorkbenchPage";
+import { HarnessDrawer } from "./components/HarnessDrawer";
 import { MonthDashboardPage } from "./components/MonthDashboardPage";
 import { RawDataBrowserPage } from "./components/RawDataBrowserPage";
 import { SurveyContextDrawer } from "./components/SurveyContextDrawer";
 import { Tabs } from "./components/ui/Tabs";
 import type {
+  AnalysisObjectDetailResponse,
   AnalysisObjectSummary,
+  HarnessTraceDetail,
   MonthDashboardResponse,
   MonthSummary,
   RawAnswerPage,
@@ -32,6 +37,13 @@ export default function App() {
   const [surveyContext, setSurveyContext] = useState<SurveyContextResponse | null>(null);
   const [rawAnswers, setRawAnswers] = useState<RawAnswerPage | null>(null);
   const [selectedBoardId, setSelectedBoardId] = useState<string | null>(null);
+  const [selectedDetailObjectId, setSelectedDetailObjectId] = useState<string | null>(null);
+  const [analysisDetail, setAnalysisDetail] = useState<AnalysisObjectDetailResponse | null>(null);
+  const [analysisDetailLoading, setAnalysisDetailLoading] = useState(false);
+  const [analysisDetailError, setAnalysisDetailError] = useState<string | null>(null);
+  const [harnessDrawerOpen, setHarnessDrawerOpen] = useState(false);
+  const [harnessTrace, setHarnessTrace] = useState<HarnessTraceDetail | null>(null);
+  const [harnessError, setHarnessError] = useState<string | null>(null);
   const [tab, setTab] = useState<AppTab>("dashboard");
   const [surveyDrawerOpen, setSurveyDrawerOpen] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -70,6 +82,8 @@ export default function App() {
       setSurveyContext(null);
       setRawAnswers(null);
       setSelectedBoardId(null);
+      setSelectedDetailObjectId(null);
+      setAnalysisDetail(null);
       return;
     }
 
@@ -77,8 +91,13 @@ export default function App() {
     setLoading(true);
     setError(null);
     setSelectedBoardId(null);
+    setSelectedDetailObjectId(null);
     setDashboard(null);
     setObjects([]);
+    setAnalysisDetail(null);
+    setAnalysisDetailError(null);
+    setHarnessTrace(null);
+    setHarnessError(null);
 
     Promise.all([fetchMonthDashboard(selectedMonth), fetchAnalysisObjects(selectedMonth)])
       .then(([nextDashboard, nextObjects]) => {
@@ -91,6 +110,8 @@ export default function App() {
         setDashboard(null);
         setObjects([]);
         setSelectedBoardId(null);
+        setSelectedDetailObjectId(null);
+        setAnalysisDetail(null);
         setError(getErrorMessage(requestError, "月度分析数据加载失败"));
       })
       .finally(() => {
@@ -101,6 +122,37 @@ export default function App() {
       ignore = true;
     };
   }, [selectedMonth]);
+
+  useEffect(() => {
+    if (!selectedMonth || !selectedDetailObjectId) {
+      setAnalysisDetail(null);
+      setAnalysisDetailLoading(false);
+      setAnalysisDetailError(null);
+      return;
+    }
+
+    let ignore = false;
+    setAnalysisDetailLoading(true);
+    setAnalysisDetailError(null);
+    setAnalysisDetail(null);
+
+    fetchAnalysisObjectDetail(selectedMonth, selectedDetailObjectId)
+      .then((detail) => {
+        if (ignore) return;
+        setAnalysisDetail(detail);
+      })
+      .catch((requestError: unknown) => {
+        if (ignore) return;
+        setAnalysisDetailError(getErrorMessage(requestError, "分析对象详情加载失败"));
+      })
+      .finally(() => {
+        if (!ignore) setAnalysisDetailLoading(false);
+      });
+
+    return () => {
+      ignore = true;
+    };
+  }, [selectedMonth, selectedDetailObjectId]);
 
   useEffect(() => {
     if (!selectedMonth) {
@@ -156,13 +208,34 @@ export default function App() {
 
   function handleSelectBoard(board: AnalysisObjectSummary) {
     setSelectedBoardId(board.object_id);
+    setSelectedDetailObjectId(null);
+    setAnalysisDetail(null);
     setTab("workbench");
   }
 
   function handleSelectObject(object: AnalysisObjectSummary) {
     if (object.analysis_level === "board") {
       setSelectedBoardId(object.object_id);
+      setSelectedDetailObjectId(null);
+      setAnalysisDetail(null);
+      return;
     }
+    setSelectedDetailObjectId(object.object_id);
+    setHarnessTrace(null);
+    setHarnessError(null);
+  }
+
+  function handleOpenDetailHarness() {
+    setHarnessDrawerOpen(true);
+    setHarnessTrace(null);
+    setHarnessError(null);
+
+    const taskId = analysisDetail?.harness.llm_task_id;
+    if (!taskId) return;
+
+    fetchLlmHarnessTrace(taskId).then(setHarnessTrace).catch((requestError: unknown) => {
+      setHarnessError(getErrorMessage(requestError, "Harness 追踪加载失败"));
+    });
   }
 
   return (
@@ -195,6 +268,7 @@ export default function App() {
 
       {error ? <div className="notice error app-notice">接口请求失败：{error}</div> : null}
       {auxError ? <div className="notice app-notice">{auxError}</div> : null}
+      {harnessError ? <div className="notice error app-notice">{harnessError}</div> : null}
       {loading ? <div className="notice app-notice">正在加载月度分析数据...</div> : null}
       {auxLoading ? <div className="notice app-notice">正在加载问卷上下文与原始答案...</div> : null}
 
@@ -214,7 +288,11 @@ export default function App() {
           selectedBoard={selectedBoard}
           objects={objects}
           dashboard={dashboard}
+          detail={analysisDetail}
+          detailLoading={analysisDetailLoading}
+          detailError={analysisDetailError}
           onSelectObject={handleSelectObject}
+          onOpenHarness={handleOpenDetailHarness}
         />
       ) : null}
 
@@ -225,6 +303,13 @@ export default function App() {
         onClose={() => setSurveyDrawerOpen(false)}
         context={surveyContext}
         month={selectedMonth}
+      />
+
+      <HarnessDrawer
+        open={harnessDrawerOpen}
+        onClose={() => setHarnessDrawerOpen(false)}
+        trace={harnessTrace}
+        bundle={analysisDetail?.answer_bundle ?? null}
       />
     </div>
   );

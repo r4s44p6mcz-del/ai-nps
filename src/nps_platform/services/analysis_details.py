@@ -10,7 +10,7 @@ from nps_platform.constants import RESPONSE_MONTH_COLUMN
 from nps_platform.db import make_session_factory
 from nps_platform.llm.subjective_pipeline import build_subjective_unit
 from nps_platform.models.ai import LlmRawOutput, LlmTask, SemanticExtraction
-from nps_platform.models.core import AnswerScore, AnswerText, QuestionNode, Response
+from nps_platform.models.core import AnswerScore, AnswerText, QuestionEdge, QuestionNode, Response
 from nps_platform.schemas.workbench import (
     AnalysisObjectDetailResponse,
     AnalysisObjectSummary,
@@ -235,33 +235,84 @@ class AnalysisDetailService:
                 reason="已形成单月单主观题调用单元，但尚未发现可复用的 LLM 聚类任务。",
                 unit=unit,
                 item_count=texts.count,
+                text_count=texts.count,
                 themes=[],
             )
 
         raw_output = self._latest_raw_output(session, task.id)
-        themes, item_count = self._theme_summary(session, raw_output)
+        themes, parsed_item_count = self._theme_summary(session, raw_output)
+        task_scope = task.input_scope_json or {}
         return SemanticSummary(
             available=raw_output is not None,
             reason=None if raw_output is not None else "已找到 LLM 任务，但尚未找到原始输出。",
             unit=unit,
             llm_task_id=task.id,
-            item_count=item_count or texts.count,
+            item_count=texts.count,
+            text_count=texts.count,
+            parsed_item_count=parsed_item_count,
+            matched_task_period_key=task_scope.get("period_key"),
             themes=themes,
         )
 
     def _semantic_node(self, session, node: QuestionNode, response_id_select) -> QuestionNode | None:
         if self._text_count(session, node.id, response_id_select) > 0:
             return node
-        children = session.scalars(
+        for downstream_node in self._downstream_nodes(session, node):
+            if self._text_count(session, downstream_node.id, response_id_select) > 0:
+                return downstream_node
+        return None
+
+    def _downstream_nodes(self, session, node: QuestionNode) -> list[QuestionNode]:
+        seen = {node.id}
+        frontier = [node.id]
+        downstream: list[QuestionNode] = []
+
+        while frontier:
+            source_id = frontier.pop(0)
+            candidates = self._direct_child_nodes(session, node.survey_version_id, source_id)
+            candidates.extend(self._edge_target_nodes(session, node.survey_version_id, source_id))
+            candidates.sort(key=lambda candidate: candidate.ordinal)
+
+            for candidate in candidates:
+                if candidate.id in seen:
+                    continue
+                seen.add(candidate.id)
+                downstream.append(candidate)
+                frontier.append(candidate.id)
+
+        return downstream
+
+    @staticmethod
+    def _direct_child_nodes(
+        session,
+        survey_version_id: str,
+        parent_question_id: str,
+    ) -> list[QuestionNode]:
+        return session.scalars(
             select(QuestionNode)
-            .where(QuestionNode.survey_version_id == node.survey_version_id)
-            .where(QuestionNode.parent_question_id == node.id)
+            .where(QuestionNode.survey_version_id == survey_version_id)
+            .where(QuestionNode.parent_question_id == parent_question_id)
             .order_by(QuestionNode.ordinal)
         ).all()
-        for child in children:
-            if self._text_count(session, child.id, response_id_select) > 0:
-                return child
-        return None
+
+    @staticmethod
+    def _edge_target_nodes(
+        session,
+        survey_version_id: str,
+        source_question_id: str,
+    ) -> list[QuestionNode]:
+        target_ids = session.scalars(
+            select(QuestionEdge.target_question_id)
+            .where(QuestionEdge.survey_version_id == survey_version_id)
+            .where(QuestionEdge.source_question_id == source_question_id)
+        ).all()
+        if not target_ids:
+            return []
+        return session.scalars(
+            select(QuestionNode)
+            .where(QuestionNode.id.in_(target_ids))
+            .order_by(QuestionNode.ordinal)
+        ).all()
 
     def _matching_llm_task(
         self,

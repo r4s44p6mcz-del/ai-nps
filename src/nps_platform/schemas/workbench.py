@@ -142,6 +142,9 @@ class SemanticSummary(BaseModel):
     unit: dict[str, Any] | None = None
     llm_task_id: str | None = None
     item_count: int = 0
+    text_count: int = 0
+    parsed_item_count: int = 0
+    matched_task_period_key: str | None = None
     themes: list[dict[str, Any]]
 
 

@@ -102,6 +102,8 @@ def test_analysis_object_detail_api_returns_bundle_driver_semantic_and_harness()
     assert body["answer_bundle"]["question"]["display_name"] == "续航补能评分"
     assert "available" in body["driver_result"]
     assert "available" in body["semantic_summary"]
+    assert body["semantic_summary"]["unit"]["question_name"] == "续航补能不满意原因"
+    assert body["semantic_summary"]["text_count"] > 0
     assert "evidence" in body["evidence_set"]
     assert "transparent_fields" in body["harness"]
 

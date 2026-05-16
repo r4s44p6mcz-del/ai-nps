@@ -78,6 +78,35 @@ export type EvidenceSetResponse = {
   issue_candidates: Array<Record<string, unknown>>;
 };
 
+export type DriverResultSummary = {
+  available: boolean;
+  reason?: string | null;
+  target_question_id?: string | null;
+  target_display_name?: string | null;
+  feature_count: number;
+  result?: Record<string, unknown> | null;
+};
+
+export type SemanticSummary = {
+  available: boolean;
+  reason?: string | null;
+  unit?: Record<string, unknown> | null;
+  llm_task_id?: string | null;
+  item_count: number;
+  text_count: number;
+  parsed_item_count: number;
+  matched_task_period_key?: string | null;
+  themes: Array<Record<string, unknown>>;
+};
+
+export type HarnessLink = {
+  available: boolean;
+  reason?: string | null;
+  llm_task_id?: string | null;
+  transparent_fields: string[];
+  context: Record<string, unknown>;
+};
+
 export type MonthSummary = {
   period_key: string;
   response_count: number;
@@ -100,6 +129,16 @@ export type AnalysisObjectSummary = {
   has_text: boolean;
   reached_count: number;
   answered_count: number;
+};
+
+export type AnalysisObjectDetailResponse = {
+  period_key: string;
+  object: AnalysisObjectSummary;
+  answer_bundle: AnswerBundleResponse;
+  driver_result: DriverResultSummary;
+  semantic_summary: SemanticSummary;
+  evidence_set: EvidenceSetResponse;
+  harness: HarnessLink;
 };
 
 export type MetricSnapshot = {

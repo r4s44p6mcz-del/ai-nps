@@ -1,6 +1,11 @@
 import { useMemo } from "react";
 import type { ColDef, ValueFormatterParams } from "ag-grid-community";
-import type { AnalysisObjectSummary, MonthDashboardResponse } from "../types/workbench";
+import type {
+  AnalysisObjectDetailResponse,
+  AnalysisObjectSummary,
+  MonthDashboardResponse,
+} from "../types/workbench";
+import { AnalysisObjectDetailPanel } from "./AnalysisObjectDetailPanel";
 import { UniversalChart } from "./charts/UniversalChart";
 import { AnalyticsGrid } from "./grid/AnalyticsGrid";
 
@@ -8,14 +13,22 @@ type BoardWorkbenchPageProps = {
   selectedBoard: AnalysisObjectSummary | null;
   objects: AnalysisObjectSummary[];
   dashboard: MonthDashboardResponse | null;
+  detail: AnalysisObjectDetailResponse | null;
+  detailLoading: boolean;
+  detailError: string | null;
   onSelectObject: (object: AnalysisObjectSummary) => void;
+  onOpenHarness: () => void;
 };
 
 export function BoardWorkbenchPage({
   selectedBoard,
   objects,
   dashboard,
+  detail,
+  detailLoading,
+  detailError,
   onSelectObject,
+  onOpenHarness,
 }: BoardWorkbenchPageProps) {
   const boardObjects = useMemo(
     () => objects.filter((item) => item.analysis_level === "board"),
@@ -134,6 +147,13 @@ export function BoardWorkbenchPage({
             <EmptyState title="暂无直属下钻对象" text="该板块当前没有可安全比较的直属子对象。" />
           )}
         </div>
+
+        <AnalysisObjectDetailPanel
+          detail={detail}
+          loading={detailLoading}
+          error={detailError}
+          onOpenHarness={onOpenHarness}
+        />
 
         <div className="panel">
           <div className="panel-head">

@@ -1,4 +1,5 @@
 import type {
+  AnalysisObjectDetailResponse,
   AnalysisObjectSummary,
   AnswerBundleResponse,
   EvidenceSetResponse,
@@ -113,6 +114,13 @@ export function fetchAnalysisObjects(periodKey: string) {
   return fetchJson<AnalysisObjectSummary[]>(
     `/api/months/${encodeURIComponent(periodKey)}/analysis-objects`,
     "Failed to fetch analysis objects",
+  );
+}
+
+export function fetchAnalysisObjectDetail(periodKey: string, objectId: string) {
+  return fetchJson<AnalysisObjectDetailResponse>(
+    `/api/months/${encodeURIComponent(periodKey)}/analysis-objects/${encodeURIComponent(objectId)}/detail`,
+    "Failed to fetch analysis object detail",
   );
 }
 
