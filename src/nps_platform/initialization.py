@@ -13,7 +13,7 @@ from nps_platform.analysis.pipeline import (
     run_endurance_vertical_slice,
 )
 from nps_platform.config import Settings
-from nps_platform.constants import SOURCE_ATTRIBUTE_COLUMNS
+from nps_platform.constants import MONTH_COLUMN_CANDIDATES, SOURCE_ATTRIBUTE_COLUMNS
 from nps_platform.db import session_scope
 from nps_platform.importers.excel_importer import SheetProfile, WorkbookProfile, inspect_workbook
 from nps_platform.inference.survey_builder import SurveyStructure, build_survey_structure
@@ -111,6 +111,50 @@ def select_sheet(workbook: WorkbookProfile, sheet_name: str) -> SheetProfile:
     raise ValueError(f"Workbook does not contain sheet {sheet_name!r}. Available sheets: {available}")
 
 
+def select_analysis_sheet(
+    workbook: WorkbookProfile,
+    *,
+    sheet_name: str | None,
+    sheet_index: int = 0,
+) -> SheetProfile:
+    if sheet_name:
+        return select_sheet(workbook, sheet_name)
+    try:
+        return workbook.sheets[sheet_index]
+    except IndexError as exc:
+        raise ValueError(
+            f"Workbook has {len(workbook.sheets)} sheet(s), cannot select sheet index {sheet_index}"
+        ) from exc
+
+
+def month_column_name(sheet: SheetProfile) -> str:
+    column_names = {column.column_name for column in sheet.columns}
+    for candidate in MONTH_COLUMN_CANDIDATES:
+        if candidate in column_names:
+            return candidate
+    raise ValueError(
+        "Workbook sheet does not contain a recognized month column. "
+        f"Expected one of: {', '.join(MONTH_COLUMN_CANDIDATES)}"
+    )
+
+
+def unique_months_from_sheet(sheet: SheetProfile) -> list[str]:
+    month_column = month_column_name(sheet)
+    months = {
+        str(row.get(month_column)).strip()
+        for row in sheet.rows
+        if row.get(month_column) is not None and str(row.get(month_column)).strip()
+    }
+    return sorted(months)
+
+
+def _effective_period_key(sheet: SheetProfile, period_key: str | None) -> str:
+    if period_key:
+        return period_key
+    months = unique_months_from_sheet(sheet)
+    return months[0] if len(months) == 1 else "multi_month"
+
+
 def _selected_sheet_workbook(workbook: WorkbookProfile, sheet: SheetProfile) -> WorkbookProfile:
     return WorkbookProfile(
         file_name=workbook.file_name,
@@ -122,13 +166,23 @@ def _selected_sheet_workbook(workbook: WorkbookProfile, sheet: SheetProfile) -> 
 
 def build_initialization_preview(
     workbook: WorkbookProfile,
-    sheet_name: str = DEFAULT_ANALYSIS_SHEET,
-    period_key: str = DEFAULT_PERIOD_KEY,
+    sheet_name: str | None = None,
+    period_key: str | None = None,
+    sheet_index: int = 0,
 ) -> dict[str, Any]:
-    sheet = select_sheet(workbook, sheet_name)
+    sheet = select_analysis_sheet(workbook, sheet_name=sheet_name, sheet_index=sheet_index)
+    effective_period_key = _effective_period_key(sheet, period_key)
     selected_workbook = _selected_sheet_workbook(workbook, sheet)
-    structure = build_survey_structure(sheet, period_key=period_key)
+    structure = build_survey_structure(sheet, period_key=effective_period_key)
     subjective_texts = _text_values(sheet.rows, ENDURANCE_DISSATISFACTION_COL)
+    try:
+        detected_months = unique_months_from_sheet(sheet)
+        detected_month_column: str | None = month_column_name(sheet)
+    except ValueError:
+        if period_key is None:
+            raise
+        detected_months = []
+        detected_month_column = None
 
     return {
         "file_name": workbook.file_name,
@@ -141,7 +195,7 @@ def build_initialization_preview(
             "analysis_sheet_column_count": sheet.column_count,
         },
         "survey": {
-            "version_key": _survey_version_key(period_key, sheet),
+            "version_key": _survey_version_key(effective_period_key, sheet),
             "question_node_count": len(structure.nodes),
             "edge_count": len(structure.edges),
             "endurance_path": [node.display_name for node in structure.endurance_path],
@@ -149,8 +203,11 @@ def build_initialization_preview(
             "duplicate_display_names": structure.duplicate_display_names,
         },
         "analysis": {
-            "period_key": period_key,
-            "sheet_name": sheet_name,
+            "period_key": effective_period_key,
+            "sheet_name": sheet.sheet_name,
+            "month_column": detected_month_column,
+            "detected_months": detected_months,
+            "detected_month_count": len(detected_months),
             "llm_subjective_text_count": len(subjective_texts),
         },
     }
@@ -160,25 +217,27 @@ def initialize_database(
     settings: Settings | None = None,
     *,
     excel_path: Path | None = None,
-    period_key: str = DEFAULT_PERIOD_KEY,
-    sheet_name: str = DEFAULT_ANALYSIS_SHEET,
+    period_key: str | None = None,
+    sheet_name: str | None = None,
+    sheet_index: int = 0,
     reset: bool = True,
 ) -> dict[str, Any]:
     settings = settings or Settings()
     workbook = inspect_workbook(excel_path or settings.nps_excel_path)
-    analysis_sheet = select_sheet(workbook, sheet_name)
+    analysis_sheet = select_analysis_sheet(workbook, sheet_name=sheet_name, sheet_index=sheet_index)
+    effective_period_key = _effective_period_key(analysis_sheet, period_key)
     selected_workbook = _selected_sheet_workbook(workbook, analysis_sheet)
     preview = build_initialization_preview(
         selected_workbook,
-        sheet_name=sheet_name,
-        period_key=period_key,
+        sheet_name=analysis_sheet.sheet_name,
+        period_key=effective_period_key,
     )
-    structure = build_survey_structure(analysis_sheet, period_key=period_key)
+    structure = build_survey_structure(analysis_sheet, period_key=effective_period_key)
     llm_resource = resolve_llm_resource(settings)
     analysis_result = run_endurance_vertical_slice(
         analysis_sheet.rows,
-        period_key=period_key,
-        sheet_name=sheet_name,
+        period_key=effective_period_key,
+        sheet_name=analysis_sheet.sheet_name,
     )
 
     with session_scope(settings.database_url) as session:
@@ -186,15 +245,15 @@ def initialize_database(
             reset_nps_data(session)
 
         import_file, sheet_ids, column_ids, row_ids = _persist_raw_workbook(session, selected_workbook)
-        analysis_sheet_id = sheet_ids[sheet_name]
+        analysis_sheet_id = sheet_ids[analysis_sheet.sheet_name]
         survey_version = _persist_survey(
             session,
             analysis_sheet,
             structure,
             analysis_sheet_id,
-            column_ids[sheet_name],
-            row_ids[sheet_name],
-            period_key,
+            column_ids[analysis_sheet.sheet_name],
+            row_ids[analysis_sheet.sheet_name],
+            effective_period_key,
         )
         model_registry, prompt_template, pipeline_definition, pipeline_run, llm_task = (
             _persist_ai_harness(
@@ -203,10 +262,16 @@ def initialize_database(
                 llm_resource,
                 analysis_result,
                 survey_version.id,
-                sheet_name,
+                analysis_sheet.sheet_name,
             )
         )
-        subject = _persist_semantic_graph(session, period_key, sheet_name, structure, analysis_result)
+        subject = _persist_semantic_graph(
+            session,
+            effective_period_key,
+            analysis_sheet.sheet_name,
+            structure,
+            analysis_result,
+        )
         persisted_analysis = _persist_analysis_outputs(session, subject.id, analysis_result)
 
         session.flush()
