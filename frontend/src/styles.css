@@ -975,7 +975,7 @@ blockquote {
 }
 
 .page-shell {
-  padding: 18px 24px 28px;
+  padding: 18px 24px 36px;
 }
 
 .page-toolbar {
@@ -1060,7 +1060,7 @@ blockquote {
 .metric-strip {
   display: grid;
   gap: 10px;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(176px, 1fr));
   margin-bottom: 12px;
 }
 
@@ -1097,6 +1097,12 @@ blockquote {
   line-height: 1.1;
   margin: 6px 0;
   overflow-wrap: anywhere;
+}
+
+.analysis-stack {
+  align-items: stretch;
+  display: grid;
+  gap: 14px;
 }
 
 .split-layout {
@@ -1216,7 +1222,7 @@ blockquote {
 .nps-raw-context {
   border: 1px solid rgba(24, 24, 24, 0.1);
   border-radius: 8px;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(156px, 1fr));
   margin-bottom: 12px;
 }
 
