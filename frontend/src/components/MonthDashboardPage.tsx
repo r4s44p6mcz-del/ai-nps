@@ -179,7 +179,7 @@ export function MonthDashboardPage({
               <p className="eyebrow">Same Level</p>
               <h2>板块 NPS 化指标</h2>
             </div>
-            <span>{formatInteger(dashboard?.board_metrics.length ?? 0)} 个板块</span>
+            <span>{formatInteger(dashboard?.board_metrics.length)} 个板块</span>
           </div>
           {hasBoardMetrics ? (
             <UniversalChart buckets={chartBuckets} series={chartSeries} height={340} />

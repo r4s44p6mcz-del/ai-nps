@@ -182,6 +182,6 @@ function formatInteger(value: unknown) {
   return numberValue === null ? "-" : new Intl.NumberFormat("zh-CN").format(numberValue);
 }
 
-function integerFormatter(params: ValueFormatterParams<AnalysisObjectSummary, number>) {
+function integerFormatter(params: ValueFormatterParams<AnalysisObjectSummary, number | null>) {
   return formatInteger(params.value);
 }
