@@ -77,7 +77,7 @@ def _allowed_question_ids(database_url: str, period_key: str) -> set[str]:
         )
 
 
-def _insert_cross_period_relationships(database_url: str, period_key: str) -> dict[str, str]:
+def _insert_cross_period_relationships(database_url: str, period_key: str) -> dict[str, list[str]]:
     session_factory = make_session_factory(database_url)
     with session_factory() as session:
         allowed_version_ids = _allowed_survey_version_ids(database_url, period_key)
@@ -108,37 +108,53 @@ def _insert_cross_period_relationships(database_url: str, period_key: str) -> di
         )
         session.add(contaminating_question)
         session.flush()
-        contaminating_edge = QuestionEdge(
+        outgoing_edge = QuestionEdge(
             survey_version_id=allowed_question.survey_version_id,
             source_question_id=allowed_question.id,
             target_question_id=contaminating_question.id,
             edge_type="test-contamination",
             condition_json={"test": "cross-version"},
         )
-        contaminating_link = SurveyQuestionLink(
+        incoming_edge = QuestionEdge(
+            survey_version_id=allowed_question.survey_version_id,
+            source_question_id=contaminating_question.id,
+            target_question_id=allowed_question.id,
+            edge_type="test-contamination",
+            condition_json={"test": "cross-version-reverse"},
+        )
+        outgoing_link = SurveyQuestionLink(
             source_question_id=allowed_question.id,
             target_question_id=contaminating_question.id,
             link_type=f"test-contamination-{uuid4()}",
             confidence=1.0,
             evidence_json={"summary": "测试跨版本污染关系"},
         )
-        session.add_all([contaminating_edge, contaminating_link])
+        incoming_link = SurveyQuestionLink(
+            source_question_id=contaminating_question.id,
+            target_question_id=allowed_question.id,
+            link_type=f"test-contamination-{uuid4()}",
+            confidence=1.0,
+            evidence_json={"summary": "测试反向跨版本污染关系"},
+        )
+        session.add_all([outgoing_edge, incoming_edge, outgoing_link, incoming_link])
         session.flush()
         ids = {
-            "edge_id": contaminating_edge.id,
-            "link_id": contaminating_link.id,
-            "question_id": contaminating_question.id,
-            "version_id": contaminating_version.id,
+            "edge_ids": [outgoing_edge.id, incoming_edge.id],
+            "link_ids": [outgoing_link.id, incoming_link.id],
+            "question_ids": [contaminating_question.id],
+            "version_ids": [contaminating_version.id],
         }
         session.commit()
         return ids
 
 
-def _delete_cross_period_relationships(database_url: str, ids: dict[str, str]) -> None:
+def _delete_cross_period_relationships(database_url: str, ids: dict[str, list[str]]) -> None:
     session_factory = make_session_factory(database_url)
     with session_factory() as session:
-        session.execute(delete(QuestionEdge).where(QuestionEdge.id == ids["edge_id"]))
-        session.execute(delete(SurveyQuestionLink).where(SurveyQuestionLink.id == ids["link_id"]))
-        session.execute(delete(QuestionNode).where(QuestionNode.id == ids["question_id"]))
-        session.execute(delete(SurveyVersion).where(SurveyVersion.id == ids["version_id"]))
+        session.execute(delete(QuestionEdge).where(QuestionEdge.id.in_(ids["edge_ids"])))
+        session.execute(
+            delete(SurveyQuestionLink).where(SurveyQuestionLink.id.in_(ids["link_ids"]))
+        )
+        session.execute(delete(QuestionNode).where(QuestionNode.id.in_(ids["question_ids"])))
+        session.execute(delete(SurveyVersion).where(SurveyVersion.id.in_(ids["version_ids"])))
         session.commit()
