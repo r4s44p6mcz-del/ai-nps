@@ -182,3 +182,21 @@ export type RawAnswerPage = {
     excel_column_name?: string | null;
   }>;
 };
+
+export type HarnessTraceDetail = {
+  run_id?: string | null;
+  task_id?: string | null;
+  raw_output_id?: string | null;
+  raw_output_count: number;
+  raw_output_selection_policy: string;
+  tool_key: string;
+  model_provider?: string | null;
+  model_name?: string | null;
+  prompt_template?: string | null;
+  input_scope: Record<string, unknown>;
+  raw_input?: Record<string, unknown> | null;
+  raw_output?: Record<string, unknown> | null;
+  parsed_output?: Record<string, unknown> | null;
+  transparent_fields: string[];
+  can_rerun: boolean;
+};

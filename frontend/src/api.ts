@@ -2,6 +2,7 @@ import type {
   AnalysisObjectSummary,
   AnswerBundleResponse,
   EvidenceSetResponse,
+  HarnessTraceDetail,
   MonthDashboardResponse,
   MonthSummary,
   ModuleSummary,
@@ -84,6 +85,13 @@ export function fetchEnduranceAnalysis() {
 
 export function fetchHarnessInfo() {
   return fetchJson<HarnessInfo>("/ai/demo/harness", "Failed to fetch harness info");
+}
+
+export function fetchLlmHarnessTrace(taskId: string) {
+  return fetchJson<HarnessTraceDetail>(
+    `/api/harness/llm-tasks/${encodeURIComponent(taskId)}`,
+    "Failed to fetch LLM harness trace",
+  );
 }
 
 export function fetchScopes() {
