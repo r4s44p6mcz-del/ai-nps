@@ -13,7 +13,7 @@ from nps_platform.analysis.pipeline import (
     run_endurance_vertical_slice,
 )
 from nps_platform.config import Settings
-from nps_platform.constants import MONTH_COLUMN_CANDIDATES, SOURCE_ATTRIBUTE_COLUMNS
+from nps_platform.constants import MONTH_COLUMN_CANDIDATES, RESPONSE_MONTH_COLUMN, SOURCE_ATTRIBUTE_COLUMNS
 from nps_platform.db import session_scope
 from nps_platform.importers.excel_importer import SheetProfile, WorkbookProfile, inspect_workbook
 from nps_platform.inference.survey_builder import SurveyStructure, build_survey_structure
@@ -119,6 +119,8 @@ def select_analysis_sheet(
 ) -> SheetProfile:
     if sheet_name:
         return select_sheet(workbook, sheet_name)
+    if sheet_index < 0:
+        raise ValueError("sheet_index must be non-negative")
     try:
         return workbook.sheets[sheet_index]
     except IndexError as exc:
@@ -431,6 +433,7 @@ def _persist_survey(
     raw_row_ids: list[str],
     period_key: str,
 ) -> SurveyVersion:
+    detected_month_column = month_column_name(sheet)
     survey_version = SurveyVersion(
         import_sheet_id=import_sheet_id,
         version_key=_survey_version_key(period_key, sheet),
@@ -500,9 +503,10 @@ def _persist_survey(
 
     for row_index, row in enumerate(sheet.rows):
         source_id = _source_id(row, row_index)
+        attributes = _attribute_values(row, structure, month_column=detected_month_column)
         respondent = Respondent(
             natural_key=f"{period_key}:{source_id}:{row_index + 2}",
-            attributes_json=_attribute_values(row, structure),
+            attributes_json=attributes,
         )
         session.add(respondent)
         session.flush()
@@ -512,7 +516,7 @@ def _persist_survey(
             raw_row_id=raw_row_ids[row_index],
             respondent_id=respondent.id,
             source_id=source_id,
-            attributes_json=_attribute_values(row, structure),
+            attributes_json=attributes,
         )
         session.add(response)
         session.flush()
@@ -813,13 +817,20 @@ def _source_id(row: dict[str, Any], row_index: int) -> str:
     return f"row-{row_index + 2}"
 
 
-def _attribute_values(row: dict[str, Any], structure: SurveyStructure) -> dict[str, Any]:
+def _attribute_values(
+    row: dict[str, Any],
+    structure: SurveyStructure,
+    month_column: str = RESPONSE_MONTH_COLUMN,
+) -> dict[str, Any]:
     question_columns = {node.source_column for node in structure.nodes}
-    return {
+    attributes = {
         key: value
         for key, value in row.items()
         if key not in question_columns or key in SOURCE_ATTRIBUTE_COLUMNS
     }
+    if month_column in row and _has_value(row[month_column]):
+        attributes[RESPONSE_MONTH_COLUMN] = row[month_column]
+    return attributes
 
 
 def _has_value(value: Any) -> bool:
