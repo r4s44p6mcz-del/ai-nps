@@ -3,6 +3,7 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException, Query
 
 from nps_platform.config import Settings
+from nps_platform.llm.providers import LlmProviderConfigurationError
 from nps_platform.schemas.workbench import (
     AnalysisObjectDetailResponse,
     AnalysisObjectSummary,
@@ -15,6 +16,8 @@ from nps_platform.schemas.workbench import (
     QuestionSummary,
     RawAnswerPage,
     ScopeSummary,
+    SemanticRunRequest,
+    SemanticRunResponse,
     SurveyContextResponse,
     SurveyTreeResponse,
 )
@@ -23,6 +26,7 @@ from nps_platform.services.analysis_objects import AnalysisObjectService
 from nps_platform.services.model_runs import ModelRunService
 from nps_platform.services.months import MonthService
 from nps_platform.services.raw_answers import RawAnswerService
+from nps_platform.services.semantic_runs import SemanticRunService, SemanticRunValidationError
 from nps_platform.services.survey_context import SurveyContextService
 from nps_platform.services.workbench import WorkbenchService
 
@@ -43,6 +47,10 @@ def analysis_object_service() -> AnalysisObjectService:
 
 def analysis_detail_service() -> AnalysisDetailService:
     return AnalysisDetailService(Settings().database_url)
+
+
+def semantic_run_service() -> SemanticRunService:
+    return SemanticRunService(Settings())
 
 
 def survey_context_service() -> SurveyContextService:
@@ -116,6 +124,27 @@ def list_analysis_objects(period_key: str) -> list[AnalysisObjectSummary]:
 def get_analysis_object_detail(period_key: str, object_id: str) -> AnalysisObjectDetailResponse:
     try:
         return analysis_detail_service().get_detail(period_key, object_id)
+    except ValueError as exc:
+        raise not_found(exc) from exc
+
+
+@router.post(
+    "/months/{period_key}/analysis-objects/{object_id}/semantic-runs",
+    response_model=SemanticRunResponse,
+)
+def run_analysis_object_semantic(
+    period_key: str,
+    object_id: str,
+    request: SemanticRunRequest,
+) -> SemanticRunResponse:
+    try:
+        return semantic_run_service().run(
+            period_key=period_key,
+            object_id=object_id,
+            request=request,
+        )
+    except (SemanticRunValidationError, LlmProviderConfigurationError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     except ValueError as exc:
         raise not_found(exc) from exc
 

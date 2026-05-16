@@ -156,6 +156,32 @@ class HarnessLink(BaseModel):
     context: dict[str, Any]
 
 
+class SemanticRunRequest(BaseModel):
+    dry_run: bool = False
+    max_samples: int = 80
+    provider: str | None = None
+    model_name: str | None = None
+
+
+class SemanticRunResponse(BaseModel):
+    task_id: str
+    run_id: str
+    raw_output_id: str | None = None
+    period_key: str
+    analysis_object_id: str
+    semantic_question_id: str
+    semantic_question_name: str
+    status: str
+    dry_run: bool
+    text_count: int
+    input_sample_count: int
+    parsed_item_count: int
+    provider: str
+    model_name: str
+    harness_trace_url: str
+    warnings: list[str]
+
+
 class MonthSummary(BaseModel):
     period_key: str
     response_count: int

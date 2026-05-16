@@ -108,6 +108,62 @@ def test_analysis_object_detail_api_returns_bundle_driver_semantic_and_harness()
     assert "transparent_fields" in body["harness"]
 
 
+def test_analysis_object_semantic_run_api_creates_fake_task_and_harness_trace():
+    client = TestClient(create_app())
+    period_key = client.get("/api/months").json()[0]["period_key"]
+    objects = client.get(f"/api/months/{period_key}/analysis-objects").json()
+    detail_object = next(item for item in objects if item["display_name"] == "续航补能评分")
+
+    response = client.post(
+        f"/api/months/{period_key}/analysis-objects/{detail_object['object_id']}/semantic-runs",
+        json={"provider": "fake", "max_samples": 5},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "completed"
+    assert body["dry_run"] is False
+    assert body["semantic_question_name"] == "续航补能不满意原因"
+    assert body["text_count"] > 0
+    assert body["input_sample_count"] == 5
+    assert body["parsed_item_count"] == 5
+    assert body["task_id"]
+    assert body["raw_output_id"]
+
+    trace_response = client.get(f"/api/harness/llm-tasks/{body['task_id']}")
+    assert trace_response.status_code == 200
+    trace = trace_response.json()
+    assert trace["task_id"] == body["task_id"]
+    assert trace["raw_output"]["items"]
+    assert trace["parsed_output"]["item_count"] == 5
+
+
+def test_analysis_object_semantic_run_api_dry_run_skips_raw_output():
+    client = TestClient(create_app())
+    period_key = client.get("/api/months").json()[0]["period_key"]
+    objects = client.get(f"/api/months/{period_key}/analysis-objects").json()
+    detail_object = next(item for item in objects if item["display_name"] == "续航补能评分")
+
+    response = client.post(
+        f"/api/months/{period_key}/analysis-objects/{detail_object['object_id']}/semantic-runs",
+        json={"provider": "fake", "dry_run": True, "max_samples": 3},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "dry_run"
+    assert body["dry_run"] is True
+    assert body["input_sample_count"] == 3
+    assert body["parsed_item_count"] == 0
+    assert body["raw_output_id"] is None
+
+    trace_response = client.get(f"/api/harness/llm-tasks/{body['task_id']}")
+    assert trace_response.status_code == 200
+    trace = trace_response.json()
+    assert trace["raw_output_id"] is None
+    assert trace["raw_output_count"] == 0
+
+
 def test_workbench_month_survey_context_and_raw_answer_apis():
     client = TestClient(create_app())
     period_key = client.get("/api/months").json()[0]["period_key"]
