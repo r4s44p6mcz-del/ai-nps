@@ -1,4 +1,4 @@
-import type { AnalysisObjectDetailResponse } from "../types/workbench";
+import type { AnalysisObjectDetailResponse, SemanticRunRequest } from "../types/workbench";
 
 type AnalysisObjectDetailPanelProps = {
   detail: AnalysisObjectDetailResponse | null;
@@ -6,7 +6,9 @@ type AnalysisObjectDetailPanelProps = {
   error: string | null;
   semanticRunning: boolean;
   semanticRunError: string | null;
+  semanticRunRequest: SemanticRunRequest;
   onOpenHarness: () => void;
+  onSemanticRunRequestChange: (patch: Partial<SemanticRunRequest>) => void;
   onRunSemantic: () => void;
 };
 
@@ -26,7 +28,9 @@ export function AnalysisObjectDetailPanel({
   error,
   semanticRunning,
   semanticRunError,
+  semanticRunRequest,
   onOpenHarness,
+  onSemanticRunRequestChange,
   onRunSemantic,
 }: AnalysisObjectDetailPanelProps) {
   if (!detail && !loading && !error) {
@@ -165,6 +169,45 @@ export function AnalysisObjectDetailPanel({
                 </button>
                 <StatusPill available={detail.semantic_summary.available} />
               </div>
+            </div>
+            <div className="semantic-run-controls" aria-label="语义运行配置">
+              <label>
+                <span>Provider</span>
+                <select
+                  value={semanticRunRequest.provider ?? ""}
+                  onChange={(event) =>
+                    onSemanticRunRequestChange({ provider: event.target.value || null })
+                  }
+                >
+                  <option value="">环境默认</option>
+                  <option value="deepseek">DeepSeek</option>
+                  <option value="fake">规则演示</option>
+                </select>
+              </label>
+              <label>
+                <span>样本量</span>
+                <input
+                  max={500}
+                  min={1}
+                  type="number"
+                  value={semanticRunRequest.max_samples ?? 80}
+                  onChange={(event) =>
+                    onSemanticRunRequestChange({
+                      max_samples: clampSampleSize(Number(event.target.value)),
+                    })
+                  }
+                />
+              </label>
+              <label className="semantic-run-check">
+                <input
+                  checked={Boolean(semanticRunRequest.dry_run)}
+                  type="checkbox"
+                  onChange={(event) =>
+                    onSemanticRunRequestChange({ dry_run: event.target.checked })
+                  }
+                />
+                <span>只生成 Harness 任务</span>
+              </label>
             </div>
             <dl className="analysis-detail-kv">
               <dt>语义题目</dt>
@@ -332,6 +375,11 @@ function asRecordArray(value: unknown) {
 
 function recordNumber(record: Record<string, unknown> | null | undefined, key: string) {
   return asNumber(record?.[key]);
+}
+
+function clampSampleSize(value: number) {
+  if (!Number.isFinite(value)) return 80;
+  return Math.min(500, Math.max(1, Math.round(value)));
 }
 
 function asNumber(value: unknown) {

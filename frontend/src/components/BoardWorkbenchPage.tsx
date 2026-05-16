@@ -4,6 +4,7 @@ import type {
   AnalysisObjectDetailResponse,
   AnalysisObjectSummary,
   MonthDashboardResponse,
+  SemanticRunRequest,
 } from "../types/workbench";
 import { AnalysisObjectDetailPanel } from "./AnalysisObjectDetailPanel";
 import { UniversalChart } from "./charts/UniversalChart";
@@ -18,8 +19,10 @@ type BoardWorkbenchPageProps = {
   detailError: string | null;
   semanticRunning: boolean;
   semanticRunError: string | null;
+  semanticRunRequest: SemanticRunRequest;
   onSelectObject: (object: AnalysisObjectSummary) => void;
   onOpenHarness: () => void;
+  onSemanticRunRequestChange: (patch: Partial<SemanticRunRequest>) => void;
   onRunSemantic: () => void;
 };
 
@@ -32,8 +35,10 @@ export function BoardWorkbenchPage({
   detailError,
   semanticRunning,
   semanticRunError,
+  semanticRunRequest,
   onSelectObject,
   onOpenHarness,
+  onSemanticRunRequestChange,
   onRunSemantic,
 }: BoardWorkbenchPageProps) {
   const boardObjects = useMemo(
@@ -160,7 +165,9 @@ export function BoardWorkbenchPage({
           error={detailError}
           semanticRunning={semanticRunning}
           semanticRunError={semanticRunError}
+          semanticRunRequest={semanticRunRequest}
           onOpenHarness={onOpenHarness}
+          onSemanticRunRequestChange={onSemanticRunRequestChange}
           onRunSemantic={onRunSemantic}
         />
 

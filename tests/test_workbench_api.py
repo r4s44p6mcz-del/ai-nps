@@ -137,6 +137,14 @@ def test_analysis_object_semantic_run_api_creates_fake_task_and_harness_trace():
     assert trace["raw_output"]["items"]
     assert trace["parsed_output"]["item_count"] == 5
 
+    detail_response = client.get(
+        f"/api/months/{period_key}/analysis-objects/{detail_object['object_id']}/detail"
+    )
+    assert detail_response.status_code == 200
+    detail = detail_response.json()
+    assert detail["semantic_summary"]["llm_task_id"] == body["task_id"]
+    assert detail["semantic_summary"]["parsed_item_count"] == 5
+
 
 def test_analysis_object_semantic_run_api_dry_run_skips_raw_output():
     client = TestClient(create_app())

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import func, select
@@ -228,7 +229,12 @@ class AnalysisDetailService:
             texts=texts.samples,
             max_samples=80,
         )
-        task = self._matching_llm_task(session, period_key, semantic_node.display_name)
+        task = self._matching_llm_task(
+            session,
+            period_key,
+            question_id=semantic_node.id,
+            question_name=semantic_node.display_name,
+        )
         if task is None:
             return SemanticSummary(
                 available=False,
@@ -318,16 +324,28 @@ class AnalysisDetailService:
         self,
         session,
         period_key: str,
+        *,
+        question_id: str,
         question_name: str,
     ) -> LlmTask | None:
         tasks = session.scalars(select(LlmTask).order_by(LlmTask.id)).all()
+        matches: list[tuple[datetime, str, LlmTask]] = []
         for task in tasks:
             scope = task.input_scope_json or {}
+            task_question_id = scope.get("question_id")
             task_question_name = scope.get("question_name")
             task_period = scope.get("period_key")
-            if task_question_name == question_name and task_period in {period_key, "multi_month"}:
-                return task
-        return None
+            same_question = task_question_id == question_id or (
+                task_question_id is None and task_question_name == question_name
+            )
+            if not same_question or task_period not in {period_key, "multi_month"}:
+                continue
+            raw_output = self._latest_raw_output(session, task.id)
+            matches.append((raw_output.created_at if raw_output else datetime.min, task.id, task))
+
+        if not matches:
+            return None
+        return max(matches, key=lambda item: (item[0], item[1]))[2]
 
     @staticmethod
     def _latest_raw_output(session, task_id: str) -> LlmRawOutput | None:

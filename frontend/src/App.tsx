@@ -22,6 +22,7 @@ import type {
   MonthDashboardResponse,
   MonthSummary,
   RawAnswerPage,
+  SemanticRunRequest,
   SurveyContextResponse,
 } from "./types/workbench";
 import "./styles.css";
@@ -47,6 +48,11 @@ export default function App() {
   const [harnessError, setHarnessError] = useState<string | null>(null);
   const [semanticRunning, setSemanticRunning] = useState(false);
   const [semanticRunError, setSemanticRunError] = useState<string | null>(null);
+  const [semanticRunRequest, setSemanticRunRequest] = useState<SemanticRunRequest>({
+    max_samples: 80,
+    provider: null,
+    dry_run: false,
+  });
   const [tab, setTab] = useState<AppTab>("dashboard");
   const [surveyDrawerOpen, setSurveyDrawerOpen] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -260,6 +266,10 @@ export default function App() {
     });
   }
 
+  function handleSemanticRunRequestChange(patch: Partial<SemanticRunRequest>) {
+    setSemanticRunRequest((current) => ({ ...current, ...patch }));
+  }
+
   function handleRunSemantic() {
     if (!selectedMonth || !selectedDetailObjectId) return;
     const objectId = selectedDetailObjectId;
@@ -267,7 +277,12 @@ export default function App() {
     setSemanticRunError(null);
     setHarnessError(null);
 
-    runAnalysisObjectSemantic(selectedMonth, objectId, { max_samples: 80 })
+    runAnalysisObjectSemantic(selectedMonth, objectId, {
+      ...semanticRunRequest,
+      provider: semanticRunRequest.provider || null,
+      model_name: semanticRunRequest.model_name || null,
+      max_samples: semanticRunRequest.max_samples ?? 80,
+    })
       .then((result) =>
         refreshAnalysisDetail(objectId).then(() =>
           fetchLlmHarnessTrace(result.task_id).then((trace) => {
@@ -337,8 +352,10 @@ export default function App() {
           detailError={analysisDetailError}
           semanticRunning={semanticRunning}
           semanticRunError={semanticRunError}
+          semanticRunRequest={semanticRunRequest}
           onSelectObject={handleSelectObject}
           onOpenHarness={handleOpenDetailHarness}
+          onSemanticRunRequestChange={handleSemanticRunRequestChange}
           onRunSemantic={handleRunSemantic}
         />
       ) : null}

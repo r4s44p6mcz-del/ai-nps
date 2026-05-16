@@ -18,6 +18,14 @@ class LlmProviderCallError(RuntimeError):
     pass
 
 
+class LlmProviderTransportError(LlmProviderCallError):
+    pass
+
+
+class LlmProviderResponseParseError(LlmProviderCallError):
+    pass
+
+
 class JsonLlmProvider(Protocol):
     provider: str
     model_name: str
@@ -97,7 +105,7 @@ class DeepSeekJsonLlmProvider:
         api_key: str,
         base_url: str,
         model_name: str,
-        timeout_seconds: int = 120,
+        timeout_seconds: float = 45,
     ):
         if not api_key:
             raise LlmProviderConfigurationError("DEEPSEEK_API_KEY is required for deepseek provider")
@@ -133,7 +141,7 @@ class DeepSeekJsonLlmProvider:
         try:
             raw = self._post(prompt=prompt, payload=payload, response_format=True)
             return self._parse_response(raw)
-        except LlmProviderCallError:
+        except LlmProviderResponseParseError:
             raw = self._post(prompt=prompt, payload=payload, response_format=False)
             return self._parse_response(raw)
 
@@ -161,22 +169,26 @@ class DeepSeekJsonLlmProvider:
             response.raise_for_status()
             return response.json()
         except httpx.HTTPError as exc:
-            raise LlmProviderCallError(str(exc)) from exc
+            raise LlmProviderTransportError(str(exc)) from exc
         except json.JSONDecodeError as exc:
-            raise LlmProviderCallError("LLM provider response is not valid JSON") from exc
+            raise LlmProviderTransportError("LLM provider response is not valid JSON") from exc
 
     @staticmethod
     def _parse_response(raw: dict[str, Any]) -> dict[str, Any]:
         try:
             content = raw["choices"][0]["message"]["content"]
         except (KeyError, IndexError, TypeError) as exc:
-            raise LlmProviderCallError("DeepSeek response missing choices[0].message.content") from exc
+            raise LlmProviderResponseParseError(
+                "DeepSeek response missing choices[0].message.content"
+            ) from exc
         try:
             parsed = json.loads(content)
         except json.JSONDecodeError as exc:
-            raise LlmProviderCallError("DeepSeek response content is not valid JSON") from exc
+            raise LlmProviderResponseParseError(
+                "DeepSeek response content is not valid JSON"
+            ) from exc
         if not isinstance(parsed, dict):
-            raise LlmProviderCallError("DeepSeek JSON response must be an object")
+            raise LlmProviderResponseParseError("DeepSeek JSON response must be an object")
         return parsed
 
 
@@ -194,5 +206,6 @@ def resolve_json_provider(
             api_key=settings.deepseek_api_key,
             base_url=settings.deepseek_base_url,
             model_name=model_name or settings.deepseek_model,
+            timeout_seconds=settings.llm_request_timeout_seconds,
         )
     raise LlmProviderConfigurationError(f"Unsupported LLM provider: {provider}")

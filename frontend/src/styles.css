@@ -1272,6 +1272,55 @@ blockquote {
   margin-left: auto;
 }
 
+.semantic-run-controls {
+  align-items: end;
+  background: #fbfcf7;
+  border: 1px solid rgba(24, 24, 24, 0.09);
+  border-radius: 8px;
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(132px, 0.9fr) minmax(112px, 0.6fr) minmax(178px, 1fr);
+  padding: 10px;
+}
+
+.semantic-run-controls label {
+  color: rgba(24, 24, 24, 0.56);
+  display: grid;
+  font-size: 11px;
+  font-weight: 750;
+  gap: 5px;
+  line-height: 1.25;
+  min-width: 0;
+}
+
+.semantic-run-controls select,
+.semantic-run-controls input[type="number"] {
+  background: #ffffff;
+  border: 1px solid rgba(24, 24, 24, 0.14);
+  border-radius: 7px;
+  color: #181818;
+  font: 700 12px/1.35 "Noto Sans SC", system-ui, sans-serif;
+  min-height: 34px;
+  min-width: 0;
+  padding: 6px 8px;
+}
+
+.semantic-run-controls .semantic-run-check {
+  align-items: center;
+  align-self: stretch;
+  background: #ffffff;
+  border: 1px solid rgba(24, 24, 24, 0.1);
+  border-radius: 7px;
+  display: flex;
+  gap: 8px;
+  padding: 7px 9px;
+}
+
+.semantic-run-check input {
+  accent-color: #b4d719;
+  flex: 0 0 auto;
+}
+
 .analysis-detail-meta {
   display: flex;
   flex-wrap: wrap;
@@ -1812,6 +1861,7 @@ blockquote {
   .split-layout,
   .split-layout--wide-left,
   .board-context,
+  .semantic-run-controls,
   .nps-raw-context {
     grid-template-columns: 1fr;
   }

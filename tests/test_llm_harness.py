@@ -9,6 +9,8 @@ from nps_platform.llm.providers import (
     FakeJsonLlmProvider,
     FakeLlmProvider,
     LlmProviderConfigurationError,
+    LlmProviderResponseParseError,
+    LlmProviderTransportError,
     resolve_json_provider,
 )
 from nps_platform.llm.semantic_tasks import build_subjective_question_task
@@ -124,3 +126,70 @@ def test_deepseek_provider_builds_openai_compatible_payload():
     assert payload["response_format"] == {"type": "json_object"}
     assert payload["messages"][0]["role"] == "system"
     assert payload["messages"][1]["role"] == "user"
+
+
+def test_resolve_deepseek_provider_uses_configured_timeout(monkeypatch):
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "key")
+    monkeypatch.setenv("DEEPSEEK_BASE_URL", "https://example.test")
+    monkeypatch.setenv("DEEPSEEK_MODEL", "deepseek-v4")
+    monkeypatch.setenv("LLM_REQUEST_TIMEOUT_SECONDS", "9.5")
+    settings = Settings(_env_file=None)
+
+    provider = resolve_json_provider(settings, provider_name="deepseek")
+
+    assert isinstance(provider, DeepSeekJsonLlmProvider)
+    assert provider.timeout_seconds == 9.5
+
+
+def test_deepseek_provider_does_not_retry_transport_errors(monkeypatch):
+    provider = DeepSeekJsonLlmProvider(
+        api_key="key",
+        base_url="https://example.test",
+        model_name="deepseek-v4",
+        timeout_seconds=1,
+    )
+    calls: list[bool] = []
+
+    def fail_post(*, prompt, payload, response_format):
+        calls.append(response_format)
+        raise LlmProviderTransportError("timed out")
+
+    monkeypatch.setattr(provider, "_post", fail_post)
+
+    with pytest.raises(LlmProviderTransportError, match="timed out"):
+        provider.run_json(prompt="prompt", payload={"texts": ["a"]})
+
+    assert calls == [True]
+
+
+def test_deepseek_provider_retries_when_content_is_not_json(monkeypatch):
+    provider = DeepSeekJsonLlmProvider(
+        api_key="key",
+        base_url="https://example.test",
+        model_name="deepseek-v4",
+        timeout_seconds=1,
+    )
+    calls: list[bool] = []
+
+    def post(*, prompt, payload, response_format):
+        calls.append(response_format)
+        if response_format:
+            return {"choices": [{"message": {"content": "not-json"}}]}
+        return {"choices": [{"message": {"content": "{\"items\": []}"}}]}
+
+    monkeypatch.setattr(provider, "_post", post)
+
+    assert provider.run_json(prompt="prompt", payload={"texts": ["a"]}) == {"items": []}
+    assert calls == [True, False]
+
+
+def test_deepseek_provider_parse_error_is_typed():
+    provider = DeepSeekJsonLlmProvider(
+        api_key="key",
+        base_url="https://example.test",
+        model_name="deepseek-v4",
+        timeout_seconds=1,
+    )
+
+    with pytest.raises(LlmProviderResponseParseError, match="message.content"):
+        provider._parse_response({"choices": []})
