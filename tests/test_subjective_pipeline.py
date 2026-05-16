@@ -114,6 +114,10 @@ def test_parse_subjective_output_sanitizes_non_finite_and_out_of_range_confidenc
 
     assert parsed["items"][0]["confidence"] == 0.0
     assert parsed["items"][0]["needs_review"] is True
+    assert parsed["items"][0]["confidence_was_invalid"] is True
     assert parsed["items"][1]["confidence"] == 1.0
+    assert parsed["items"][1]["needs_review"] is True
+    assert parsed["items"][1]["confidence_was_invalid"] is True
     assert parsed["items"][2]["confidence"] == 0.0
     assert parsed["items"][2]["needs_review"] is True
+    assert parsed["items"][2]["confidence_was_invalid"] is True

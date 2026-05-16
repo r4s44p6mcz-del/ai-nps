@@ -102,6 +102,7 @@ class HarnessTraceDetail(BaseModel):
     task_id: str | None = None
     raw_output_id: str | None = None
     raw_output_count: int = 0
+    raw_output_selection_policy: str = "latest_created_at"
     tool_key: str
     model_provider: str | None = None
     model_name: str | None = None

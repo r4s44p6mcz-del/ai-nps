@@ -4,8 +4,9 @@ from pathlib import Path
 from sqlalchemy import UniqueConstraint
 
 from nps_platform.db import Base
+from nps_platform.models import ai, analytics, core, raw, semantic
+from nps_platform.models.ai import LlmRawOutput
 from nps_platform.models.core import QuestionNode, SurveyQuestionLink
-from nps_platform.models import analytics, ai, core, raw, semantic
 
 
 def test_expected_tables_are_registered():
@@ -98,6 +99,14 @@ def test_survey_question_link_question_foreign_keys():
         assert foreign_key.column.table.schema == "core"
         assert foreign_key.column.table.name == "question_node"
         assert foreign_key.column.name == "id"
+
+
+def test_llm_raw_output_has_created_at_for_harness_selection_policy():
+    columns = LlmRawOutput.__table__.columns
+
+    assert "created_at" in columns
+    assert columns["created_at"].nullable is False
+    assert columns["created_at"].default is not None
 
 
 def test_p0_migration_normalizes_existing_parent_question_foreign_key(monkeypatch):

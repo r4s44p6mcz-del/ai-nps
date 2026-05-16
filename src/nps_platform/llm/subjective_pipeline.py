@@ -57,7 +57,7 @@ def parse_subjective_output(raw_output: dict[str, Any]) -> dict[str, Any]:
 
 def _normalize_item(item: dict[str, Any]) -> dict[str, Any]:
     missing_fields = sorted(field for field in REQUIRED_FIELDS if _is_missing(item.get(field)))
-    confidence = _to_float(item.get("confidence"))
+    confidence, invalid_confidence = _normalize_confidence(item.get("confidence"))
 
     normalized = {
         "theme": _to_clean_string(item.get("theme")),
@@ -67,8 +67,9 @@ def _normalize_item(item: dict[str, Any]) -> dict[str, Any]:
         "evidence_text": _to_clean_string(item.get("evidence_text")),
     }
     normalized["confidence"] = confidence
+    normalized["confidence_was_invalid"] = invalid_confidence
     normalized["missing_fields"] = missing_fields
-    normalized["needs_review"] = bool(missing_fields) or confidence < 0.6
+    normalized["needs_review"] = bool(missing_fields) or invalid_confidence or confidence < 0.6
     return normalized
 
 
@@ -76,14 +77,18 @@ def _is_missing(value: Any) -> bool:
     return value is None or (isinstance(value, str) and not value.strip())
 
 
-def _to_float(value: Any) -> float:
+def _normalize_confidence(value: Any) -> tuple[float, bool]:
     try:
         parsed = float(value)
     except (TypeError, ValueError):
-        return 0.0
+        return 0.0, True
     if not math.isfinite(parsed):
-        return 0.0
-    return min(1.0, max(0.0, parsed))
+        return 0.0, True
+    if parsed < 0:
+        return 0.0, True
+    if parsed > 1:
+        return 1.0, True
+    return parsed, False
 
 
 def _to_clean_string(value: Any) -> str:

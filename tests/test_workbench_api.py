@@ -1,10 +1,12 @@
+from datetime import UTC, datetime, timedelta
+
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from nps_platform.api.app import create_app
 from nps_platform.config import Settings
 from nps_platform.db import make_session_factory
-from nps_platform.models.ai import LlmTask
+from nps_platform.models.ai import LlmRawOutput, LlmTask, SemanticExtraction
 
 
 def _active_scope(client: TestClient) -> dict:
@@ -120,6 +122,26 @@ def test_workbench_harness_trace_api_returns_llm_task_detail():
     assert "parsed_output" in body["transparent_fields"]
 
 
+def test_workbench_harness_trace_selects_latest_raw_output_with_matching_parse():
+    settings = Settings()
+    task_id = _llm_task_id()
+    older_raw_id, newer_raw_id = _insert_harness_raw_outputs(settings.database_url, task_id)
+    client = TestClient(create_app())
+
+    try:
+        response = client.get(f"/api/harness/llm-tasks/{task_id}")
+
+        assert response.status_code == 200
+        body = response.json()
+        assert body["raw_output_id"] == newer_raw_id
+        assert body["raw_output_count"] >= 2
+        assert body["raw_output_selection_policy"] == "latest_created_at"
+        assert body["raw_output"] == {"items": [{"theme": "newer raw"}]}
+        assert body["parsed_output"]["items"][0]["theme"] == "newer parsed"
+    finally:
+        _delete_harness_raw_outputs(settings.database_url, [older_raw_id, newer_raw_id])
+
+
 def test_workbench_harness_trace_api_returns_404_for_unknown_task():
     client = TestClient(create_app())
 
@@ -142,3 +164,58 @@ def _llm_task_id() -> str:
         task_id = session.scalar(select(LlmTask.id).order_by(LlmTask.id).limit(1))
         assert task_id is not None
         return task_id
+
+
+def _insert_harness_raw_outputs(database_url: str, task_id: str) -> tuple[str, str]:
+    session_factory = make_session_factory(database_url)
+    with session_factory() as session:
+        older = LlmRawOutput(
+            llm_task_id=task_id,
+            raw_input_json={"attempt": "older"},
+            raw_output_json={"items": [{"theme": "older raw"}]},
+            latency_ms=1,
+            created_at=datetime.now(UTC).replace(tzinfo=None) - timedelta(minutes=1),
+        )
+        newer = LlmRawOutput(
+            llm_task_id=task_id,
+            raw_input_json={"attempt": "newer"},
+            raw_output_json={"items": [{"theme": "newer raw"}]},
+            latency_ms=1,
+            created_at=datetime.now(UTC).replace(tzinfo=None),
+        )
+        session.add_all([older, newer])
+        session.flush()
+        session.add_all(
+            [
+                SemanticExtraction(
+                    llm_raw_output_id=older.id,
+                    answer_text_id=None,
+                    extraction_json={"theme": "older parsed"},
+                    confidence=0.41,
+                ),
+                SemanticExtraction(
+                    llm_raw_output_id=newer.id,
+                    answer_text_id=None,
+                    extraction_json={"theme": "newer parsed"},
+                    confidence=0.91,
+                ),
+            ]
+        )
+        older_id = older.id
+        newer_id = newer.id
+        session.commit()
+        return older_id, newer_id
+
+
+def _delete_harness_raw_outputs(database_url: str, raw_output_ids: list[str]) -> None:
+    session_factory = make_session_factory(database_url)
+    with session_factory() as session:
+        session.execute(
+            SemanticExtraction.__table__.delete().where(
+                SemanticExtraction.llm_raw_output_id.in_(raw_output_ids)
+            )
+        )
+        session.execute(
+            LlmRawOutput.__table__.delete().where(LlmRawOutput.id.in_(raw_output_ids))
+        )
+        session.commit()

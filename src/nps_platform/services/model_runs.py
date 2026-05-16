@@ -47,7 +47,7 @@ class ModelRunService:
             raw_output = session.scalars(
                 select(LlmRawOutput)
                 .where(LlmRawOutput.llm_task_id == task.id)
-                .order_by(LlmRawOutput.id.desc())
+                .order_by(LlmRawOutput.created_at.desc(), LlmRawOutput.id.desc())
             ).first()
             parsed_output = self._parsed_output(session, raw_output.id) if raw_output else None
 
@@ -62,6 +62,7 @@ class ModelRunService:
                 task_id=task.id,
                 raw_output_id=raw_output.id if raw_output else None,
                 raw_output_count=raw_output_count,
+                raw_output_selection_policy="latest_created_at",
                 tool_key=node_run.node_key if node_run else task.task_key,
                 model_provider=model.provider if model else None,
                 model_name=model.model_name if model else None,
