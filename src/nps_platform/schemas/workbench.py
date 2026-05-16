@@ -95,3 +95,43 @@ class EvidenceSetResponse(BaseModel):
     subject_key: str
     evidence: list[dict[str, Any]]
     issue_candidates: list[dict[str, Any]]
+
+
+class MonthSummary(BaseModel):
+    period_key: str
+    response_count: int
+    survey_version_ids: list[str]
+    question_count: int
+    data_quality_warnings: list[str]
+
+
+class AnalysisObjectSummary(BaseModel):
+    object_id: str
+    question_id: str
+    display_name: str
+    analysis_level: str
+    parent_object_id: str | None = None
+    comparable_group: str
+    business_domain: str
+    survey_path: list[str]
+    has_score: bool
+    has_choice: bool
+    has_text: bool
+    reached_count: int
+    answered_count: int
+
+
+class MetricSnapshot(BaseModel):
+    object_id: str
+    display_name: str
+    analysis_level: str
+    comparable_group: str
+    metric: dict[str, Any]
+
+
+class MonthDashboardResponse(BaseModel):
+    period_key: str
+    response_count: int
+    overall: MetricSnapshot | None
+    board_metrics: list[MetricSnapshot]
+    data_quality_warnings: list[str]

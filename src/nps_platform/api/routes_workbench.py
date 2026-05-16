@@ -4,13 +4,18 @@ from fastapi import APIRouter, HTTPException
 
 from nps_platform.config import Settings
 from nps_platform.schemas.workbench import (
+    AnalysisObjectSummary,
     AnswerBundleResponse,
     EvidenceSetResponse,
+    MonthDashboardResponse,
+    MonthSummary,
     ModuleSummary,
     QuestionSummary,
     ScopeSummary,
     SurveyTreeResponse,
 )
+from nps_platform.services.analysis_objects import AnalysisObjectService
+from nps_platform.services.months import MonthService
 from nps_platform.services.workbench import WorkbenchService
 
 router = APIRouter(prefix="/api", tags=["workbench"])
@@ -20,6 +25,14 @@ def service() -> WorkbenchService:
     return WorkbenchService(Settings().database_url)
 
 
+def month_service() -> MonthService:
+    return MonthService(Settings().database_url)
+
+
+def analysis_object_service() -> AnalysisObjectService:
+    return AnalysisObjectService(Settings().database_url)
+
+
 def not_found(exc: ValueError) -> HTTPException:
     return HTTPException(status_code=404, detail=str(exc))
 
@@ -27,6 +40,24 @@ def not_found(exc: ValueError) -> HTTPException:
 @router.get("/scopes", response_model=list[ScopeSummary])
 def list_scopes() -> list[ScopeSummary]:
     return service().list_scopes()
+
+
+@router.get("/months", response_model=list[MonthSummary])
+def list_months() -> list[MonthSummary]:
+    return month_service().list_months()
+
+
+@router.get("/months/{period_key}/dashboard", response_model=MonthDashboardResponse)
+def get_month_dashboard(period_key: str) -> MonthDashboardResponse:
+    try:
+        return month_service().get_dashboard(period_key)
+    except ValueError as exc:
+        raise not_found(exc) from exc
+
+
+@router.get("/months/{period_key}/analysis-objects", response_model=list[AnalysisObjectSummary])
+def list_analysis_objects(period_key: str) -> list[AnalysisObjectSummary]:
+    return analysis_object_service().list_objects(period_key)
 
 
 @router.get("/scopes/{scope_id}/summary", response_model=ScopeSummary)

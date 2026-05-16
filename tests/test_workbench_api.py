@@ -56,6 +56,29 @@ def test_workbench_evidence_api_returns_generic_evidence_set():
     assert isinstance(body["issue_candidates"], list)
 
 
+def test_workbench_month_dashboard_and_analysis_object_apis():
+    client = TestClient(create_app())
+
+    months_response = client.get("/api/months")
+    assert months_response.status_code == 200
+    months = months_response.json()
+    assert months
+    period_key = months[0]["period_key"]
+
+    dashboard_response = client.get(f"/api/months/{period_key}/dashboard")
+    assert dashboard_response.status_code == 200
+    dashboard = dashboard_response.json()
+    assert dashboard["period_key"] == period_key
+    assert dashboard["overall"]["metric"]["n"] > 0
+    assert dashboard["board_metrics"]
+
+    objects_response = client.get(f"/api/months/{period_key}/analysis-objects")
+    assert objects_response.status_code == 200
+    objects = objects_response.json()
+    assert any(item["analysis_level"] == "overall" for item in objects)
+    assert any(item["analysis_level"] == "board" for item in objects)
+
+
 def test_workbench_scope_endpoints_return_404_for_unknown_scope():
     client = TestClient(create_app())
 
