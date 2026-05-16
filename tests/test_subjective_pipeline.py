@@ -50,3 +50,31 @@ def test_parse_subjective_output_normalizes_required_fields():
     assert parsed["items"][0]["theme"] == "能耗偏高"
     assert parsed["items"][0]["severity"] == "high"
     assert parsed["items"][0]["needs_review"] is False
+    assert parsed["item_count"] == 1
+
+
+def test_parse_subjective_output_strips_text_fields_and_flags_missing_values():
+    parsed = parse_subjective_output(
+        {
+            "items": [
+                {
+                    "theme": "  能耗偏高  ",
+                    "subtheme": None,
+                    "sentiment": " negative ",
+                    "severity": " high ",
+                    "evidence_text": "  高速能耗偏高  ",
+                    "confidence": "0.55",
+                }
+            ]
+        }
+    )
+    item = parsed["items"][0]
+
+    assert item["theme"] == "能耗偏高"
+    assert item["subtheme"] == ""
+    assert item["sentiment"] == "negative"
+    assert item["severity"] == "high"
+    assert item["evidence_text"] == "高速能耗偏高"
+    assert item["confidence"] == 0.55
+    assert item["missing_fields"] == ["subtheme"]
+    assert item["needs_review"] is True

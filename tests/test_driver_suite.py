@@ -47,3 +47,16 @@ def test_driver_suite_does_not_report_model_fit_for_constant_target():
     assert result["model"]["r2"] is None
     assert result["model"]["coefficients"] == []
     assert result["stability"] == []
+
+
+def test_driver_suite_excludes_constant_features_from_stability_candidates():
+    target = np.array([10, 9, 8, 6, 5, 9], dtype=float)
+    features = {
+        "有效特征": np.array([10, 9, 8, 5, 6, 9], dtype=float),
+        "常量特征": np.array([1, 1, 1, 1, 1, 1], dtype=float),
+    }
+
+    result = run_driver_suite(target=target, features=features, bootstrap_rounds=20, random_seed=7)
+
+    assert {item["feature"] for item in result["correlations"]} == {"有效特征", "常量特征"}
+    assert {item["feature"] for item in result["stability"]} == {"有效特征"}

@@ -166,6 +166,12 @@ def _bootstrap_stability(
     if len(y) < 3 or x_matrix.shape[1] == 0 or bootstrap_rounds <= 0:
         return []
 
+    variable_indices = _variable_feature_indices(x_matrix)
+    if not variable_indices:
+        return []
+
+    x_matrix = x_matrix[:, variable_indices]
+    feature_names = [feature_names[index] for index in variable_indices]
     top_counts = dict.fromkeys(feature_names, 0)
     successful_rounds = 0
     rng = np.random.default_rng(random_seed)

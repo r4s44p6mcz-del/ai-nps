@@ -46,9 +46,11 @@ def parse_subjective_output(raw_output: dict[str, Any]) -> dict[str, Any]:
     raw_items = raw_output.get("items", []) if isinstance(raw_output, dict) else []
     if not isinstance(raw_items, list):
         raw_items = []
+    normalized_items = [_normalize_item(item) for item in raw_items if isinstance(item, dict)]
 
     return {
-        "items": [_normalize_item(item) for item in raw_items if isinstance(item, dict)],
+        "items": normalized_items,
+        "item_count": len(normalized_items),
     }
 
 
@@ -56,7 +58,13 @@ def _normalize_item(item: dict[str, Any]) -> dict[str, Any]:
     missing_fields = sorted(field for field in REQUIRED_FIELDS if _is_missing(item.get(field)))
     confidence = _to_float(item.get("confidence"))
 
-    normalized = {field: item.get(field) for field in REQUIRED_FIELDS}
+    normalized = {
+        "theme": _to_clean_string(item.get("theme")),
+        "subtheme": _to_clean_string(item.get("subtheme")),
+        "sentiment": _to_clean_string(item.get("sentiment") or "neutral"),
+        "severity": _to_clean_string(item.get("severity") or "medium"),
+        "evidence_text": _to_clean_string(item.get("evidence_text")),
+    }
     normalized["confidence"] = confidence
     normalized["missing_fields"] = missing_fields
     normalized["needs_review"] = bool(missing_fields) or confidence < 0.6
@@ -72,3 +80,9 @@ def _to_float(value: Any) -> float:
         return float(value)
     except (TypeError, ValueError):
         return 0.0
+
+
+def _to_clean_string(value: Any) -> str:
+    if value is None:
+        return ""
+    return str(value).strip()
