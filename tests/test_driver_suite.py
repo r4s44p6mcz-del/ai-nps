@@ -18,3 +18,17 @@ def test_driver_suite_outputs_correlation_and_stability_records():
     assert all("spearman" in item for item in result["correlations"])
     assert result["model"]["r2"] is not None
     assert result["stability"]
+
+
+def test_driver_suite_does_not_promote_constant_features_as_stable_drivers():
+    target = np.array([10, 9, 8, 6, 5, 9], dtype=float)
+    features = {
+        "常量特征": np.array([1, 1, 1, 1, 1, 1], dtype=float),
+    }
+
+    result = run_driver_suite(target=target, features=features, bootstrap_rounds=20, random_seed=7)
+
+    assert result["correlations"][0]["pearson"] is None
+    assert result["correlations"][0]["spearman"] is None
+    assert result["model"]["r2"] is None
+    assert result["stability"] == []

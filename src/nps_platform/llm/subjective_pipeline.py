@@ -22,7 +22,11 @@ def build_subjective_unit(
     max_samples: int = 80,
 ) -> dict[str, Any]:
     capped_max_samples = max(0, max_samples)
-    clean_texts = [str(text).strip() for text in texts if str(text).strip()]
+    clean_texts = [
+        text.strip()
+        for text in texts
+        if isinstance(text, str) and text.strip()
+    ]
 
     return {
         "unit_key": f"{period_key}:{question_id}",

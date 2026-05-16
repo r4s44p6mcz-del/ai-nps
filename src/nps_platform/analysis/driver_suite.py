@@ -84,7 +84,10 @@ def _clean_rows(
     usable_indices = [
         index
         for index in range(matrix.shape[1])
-        if matrix.shape[0] > 0 and np.isfinite(matrix[:, index]).all()
+        if (
+            matrix.shape[0] > 0
+            and np.isfinite(matrix[:, index]).all()
+        )
     ]
     if not usable_indices:
         return y, np.empty((len(y), 0), dtype=float), []
@@ -117,9 +120,12 @@ def _fit_ridge(
     x_matrix: np.ndarray,
     feature_names: list[str],
 ) -> dict[str, Any]:
-    if x_matrix.shape[1] == 0:
+    variable_indices = _variable_feature_indices(x_matrix)
+    if not variable_indices:
         return {"r2": None, "coefficients": []}
 
+    x_matrix = x_matrix[:, variable_indices]
+    feature_names = [feature_names[index] for index in variable_indices]
     x_scaled = StandardScaler().fit_transform(x_matrix)
     model = Ridge(alpha=1.0)
     model.fit(x_scaled, y)
@@ -139,6 +145,14 @@ def _fit_ridge(
         "r2": None if not np.isfinite(r2) else float(r2),
         "coefficients": coefficients,
     }
+
+
+def _variable_feature_indices(x_matrix: np.ndarray) -> list[int]:
+    return [
+        index
+        for index in range(x_matrix.shape[1])
+        if np.unique(x_matrix[:, index]).size >= 2
+    ]
 
 
 def _bootstrap_stability(

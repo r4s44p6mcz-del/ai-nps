@@ -18,6 +18,19 @@ def test_subjective_unit_uses_one_month_one_question_context():
     assert unit["texts"] == ["高速能耗偏高", "充电速度慢"]
 
 
+def test_subjective_unit_filters_missing_texts_without_serializing_nulls():
+    unit = build_subjective_unit(
+        period_key="2026-04",
+        question_id="q-endurance-text",
+        question_name="续航补能不满意原因",
+        upstream_context={},
+        texts=[None, "", "  ", "真实反馈"],
+        max_samples=10,
+    )
+
+    assert unit["texts"] == ["真实反馈"]
+
+
 def test_parse_subjective_output_normalizes_required_fields():
     parsed = parse_subjective_output(
         {
