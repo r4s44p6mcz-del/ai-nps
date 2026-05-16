@@ -7,9 +7,10 @@ from nps_platform.schemas.workbench import (
     AnalysisObjectSummary,
     AnswerBundleResponse,
     EvidenceSetResponse,
+    HarnessTraceDetail,
+    ModuleSummary,
     MonthDashboardResponse,
     MonthSummary,
-    ModuleSummary,
     QuestionSummary,
     RawAnswerPage,
     ScopeSummary,
@@ -17,6 +18,7 @@ from nps_platform.schemas.workbench import (
     SurveyTreeResponse,
 )
 from nps_platform.services.analysis_objects import AnalysisObjectService
+from nps_platform.services.model_runs import ModelRunService
 from nps_platform.services.months import MonthService
 from nps_platform.services.raw_answers import RawAnswerService
 from nps_platform.services.survey_context import SurveyContextService
@@ -43,6 +45,10 @@ def survey_context_service() -> SurveyContextService:
 
 def raw_answer_service() -> RawAnswerService:
     return RawAnswerService(Settings().database_url)
+
+
+def model_run_service() -> ModelRunService:
+    return ModelRunService(Settings().database_url)
 
 
 def not_found(exc: ValueError) -> HTTPException:
@@ -113,7 +119,10 @@ def list_modules(scope_id: str) -> list[ModuleSummary]:
         raise not_found(exc) from exc
 
 
-@router.get("/scopes/{scope_id}/modules/{module_key}/questions", response_model=list[QuestionSummary])
+@router.get(
+    "/scopes/{scope_id}/modules/{module_key}/questions",
+    response_model=list[QuestionSummary],
+)
 def list_questions(scope_id: str, module_key: str) -> list[QuestionSummary]:
     try:
         return service().list_questions(scope_id, module_key=module_key)
@@ -129,7 +138,10 @@ def get_survey_tree(scope_id: str) -> SurveyTreeResponse:
         raise not_found(exc) from exc
 
 
-@router.get("/scopes/{scope_id}/questions/{question_id}/bundle", response_model=AnswerBundleResponse)
+@router.get(
+    "/scopes/{scope_id}/questions/{question_id}/bundle",
+    response_model=AnswerBundleResponse,
+)
 def get_answer_bundle(scope_id: str, question_id: str) -> AnswerBundleResponse:
     try:
         return service().get_answer_bundle(scope_id, question_id)
@@ -141,5 +153,13 @@ def get_answer_bundle(scope_id: str, question_id: str) -> AnswerBundleResponse:
 def get_evidence_set(scope_id: str) -> EvidenceSetResponse:
     try:
         return service().get_evidence_set(scope_id)
+    except ValueError as exc:
+        raise not_found(exc) from exc
+
+
+@router.get("/harness/llm-tasks/{task_id}", response_model=HarnessTraceDetail)
+def get_llm_harness_trace(task_id: str) -> HarnessTraceDetail:
+    try:
+        return model_run_service().get_harness_trace(task_id)
     except ValueError as exc:
         raise not_found(exc) from exc

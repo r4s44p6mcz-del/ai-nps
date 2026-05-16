@@ -90,6 +90,28 @@ class HarnessTraceResponse(BaseModel):
     can_rerun: bool
 
 
+class ModelRunSummary(BaseModel):
+    run_id: str
+    node_key: str
+    status: str
+    payload: dict[str, Any]
+
+
+class HarnessTraceDetail(BaseModel):
+    run_id: str | None = None
+    task_id: str | None = None
+    tool_key: str
+    model_provider: str | None = None
+    model_name: str | None = None
+    prompt_template: str | None = None
+    input_scope: dict[str, Any]
+    raw_input: dict[str, Any] | None = None
+    raw_output: dict[str, Any] | None = None
+    parsed_output: dict[str, Any] | None = None
+    transparent_fields: list[str]
+    can_rerun: bool
+
+
 class EvidenceSetResponse(BaseModel):
     scope: ScopeSummary
     subject_key: str

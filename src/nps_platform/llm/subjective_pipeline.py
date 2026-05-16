@@ -1,0 +1,70 @@
+from __future__ import annotations
+
+from typing import Any
+
+REQUIRED_FIELDS = {
+    "theme",
+    "subtheme",
+    "sentiment",
+    "severity",
+    "evidence_text",
+    "confidence",
+}
+
+
+def build_subjective_unit(
+    *,
+    period_key: str,
+    question_id: str,
+    question_name: str,
+    upstream_context: dict[str, Any] | None,
+    texts: list[Any],
+    max_samples: int = 80,
+) -> dict[str, Any]:
+    capped_max_samples = max(0, max_samples)
+    clean_texts = [str(text).strip() for text in texts if str(text).strip()]
+
+    return {
+        "unit_key": f"{period_key}:{question_id}",
+        "period_key": period_key,
+        "question_id": question_id,
+        "question_name": question_name,
+        "upstream_context": upstream_context or {},
+        "texts": clean_texts[:capped_max_samples],
+        "input_policy": {
+            "principle": "one_month_one_open_question",
+            "max_samples": capped_max_samples,
+        },
+    }
+
+
+def parse_subjective_output(raw_output: dict[str, Any]) -> dict[str, Any]:
+    raw_items = raw_output.get("items", []) if isinstance(raw_output, dict) else []
+    if not isinstance(raw_items, list):
+        raw_items = []
+
+    return {
+        "items": [_normalize_item(item) for item in raw_items if isinstance(item, dict)],
+    }
+
+
+def _normalize_item(item: dict[str, Any]) -> dict[str, Any]:
+    missing_fields = sorted(field for field in REQUIRED_FIELDS if _is_missing(item.get(field)))
+    confidence = _to_float(item.get("confidence"))
+
+    normalized = {field: item.get(field) for field in REQUIRED_FIELDS}
+    normalized["confidence"] = confidence
+    normalized["missing_fields"] = missing_fields
+    normalized["needs_review"] = bool(missing_fields) or confidence < 0.6
+    return normalized
+
+
+def _is_missing(value: Any) -> bool:
+    return value is None or (isinstance(value, str) and not value.strip())
+
+
+def _to_float(value: Any) -> float:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return 0.0

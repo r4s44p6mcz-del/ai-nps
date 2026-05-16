@@ -1,0 +1,39 @@
+from nps_platform.llm.subjective_pipeline import build_subjective_unit, parse_subjective_output
+
+
+def test_subjective_unit_uses_one_month_one_question_context():
+    unit = build_subjective_unit(
+        period_key="2026-04",
+        question_id="q-endurance-text",
+        question_name="续航补能不满意原因",
+        upstream_context={"score_question": "续航补能评分", "score_filter": "0-8"},
+        texts=["高速能耗偏高", "充电速度慢"],
+        max_samples=10,
+    )
+
+    assert unit["unit_key"] == "2026-04:q-endurance-text"
+    assert unit["period_key"] == "2026-04"
+    assert unit["question_id"] == "q-endurance-text"
+    assert unit["upstream_context"]["score_filter"] == "0-8"
+    assert unit["texts"] == ["高速能耗偏高", "充电速度慢"]
+
+
+def test_parse_subjective_output_normalizes_required_fields():
+    parsed = parse_subjective_output(
+        {
+            "items": [
+                {
+                    "theme": "能耗偏高",
+                    "subtheme": "高速能耗",
+                    "sentiment": "negative",
+                    "severity": "high",
+                    "evidence_text": "高速能耗偏高",
+                    "confidence": 0.82,
+                }
+            ]
+        }
+    )
+
+    assert parsed["items"][0]["theme"] == "能耗偏高"
+    assert parsed["items"][0]["severity"] == "high"
+    assert parsed["items"][0]["needs_review"] is False
