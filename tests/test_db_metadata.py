@@ -31,11 +31,22 @@ def test_question_node_p0_columns_have_defaults():
     assert analysis_level.nullable is False
     assert analysis_level.default is not None
     assert analysis_level.server_default is not None
+    assert "question" in str(analysis_level.server_default.arg)
 
     survey_path_json = columns["survey_path_json"]
     assert survey_path_json.nullable is False
     assert survey_path_json.default is not None
     assert survey_path_json.server_default is not None
+    assert "[]" in str(survey_path_json.server_default.arg)
+
+
+def test_question_node_parent_question_foreign_key_is_named():
+    foreign_keys = QuestionNode.__table__.columns["parent_question_id"].foreign_keys
+
+    assert len(foreign_keys) == 1
+
+    foreign_key = next(iter(foreign_keys))
+    assert foreign_key.constraint.name == "fk_question_node_parent_question_id"
 
 
 def test_survey_question_link_table_exists():

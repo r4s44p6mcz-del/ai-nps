@@ -44,7 +44,9 @@ class QuestionNode(Base):
         server_default="question",
         nullable=False,
     )
-    parent_question_id: Mapped[str | None] = mapped_column(ForeignKey("core.question_node.id"))
+    parent_question_id: Mapped[str | None] = mapped_column(
+        ForeignKey("core.question_node.id", name="fk_question_node_parent_question_id")
+    )
     comparable_group: Mapped[str | None] = mapped_column(String(128))
     business_domain: Mapped[str | None] = mapped_column(String(128))
     survey_path_json: Mapped[list] = mapped_column(

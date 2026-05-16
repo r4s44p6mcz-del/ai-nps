@@ -44,6 +44,8 @@ def _parent_question_fk_name(inspector: Inspector) -> str | None:
         if (
             foreign_key.get("constrained_columns") == ["parent_question_id"]
             and foreign_key.get("referred_table") == QUESTION_NODE_TABLE
+            and foreign_key.get("referred_schema") == SCHEMA
+            and foreign_key.get("referred_columns") == ["id"]
         ):
             return foreign_key.get("name")
 
