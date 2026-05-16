@@ -240,7 +240,12 @@ def test_workbench_scope_endpoints_return_404_for_unknown_scope():
 def _llm_task_id() -> str:
     session_factory = make_session_factory(Settings().database_url)
     with session_factory() as session:
-        task_id = session.scalar(select(LlmTask.id).order_by(LlmTask.id).limit(1))
+        task_id = session.scalar(
+            select(LlmTask.id)
+            .join(LlmRawOutput, LlmRawOutput.llm_task_id == LlmTask.id)
+            .order_by(LlmTask.id)
+            .limit(1)
+        )
         assert task_id is not None
         return task_id
 
