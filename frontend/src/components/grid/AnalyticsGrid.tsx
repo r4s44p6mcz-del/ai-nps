@@ -1,6 +1,7 @@
 import { AgGridReact } from "ag-grid-react";
 import {
   AllCommunityModule,
+  type CellKeyDownEvent,
   ModuleRegistry,
   type ColDef,
 } from "ag-grid-community";
@@ -22,16 +23,26 @@ export function AnalyticsGrid<T extends object>({
   height = 420,
   onRowClick,
 }: AnalyticsGridProps<T>) {
+  function handleCellKeyDown(event: CellKeyDownEvent<T>) {
+    const keyboardEvent = event.event;
+    if (!(keyboardEvent instanceof KeyboardEvent)) return;
+    if (!onRowClick || !event.data || !["Enter", " "].includes(keyboardEvent.key)) return;
+
+    keyboardEvent.preventDefault();
+    onRowClick(event.data);
+  }
+
   return (
     <div className="ag-theme-quartz nps-grid" style={{ height }}>
       <AgGridReact<T>
+        theme="legacy"
         rowData={rows}
         columnDefs={columns}
         defaultColDef={{ sortable: true, resizable: true, filter: true }}
-        suppressCellFocus
         enableCellTextSelection
         rowHeight={38}
         headerHeight={38}
+        onCellKeyDown={handleCellKeyDown}
         onRowClicked={(event) => event.data && onRowClick?.(event.data)}
       />
     </div>

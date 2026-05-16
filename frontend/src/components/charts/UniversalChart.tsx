@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import ReactECharts from "echarts-for-react";
+import type { EChartsOption } from "echarts";
 import type { ChartBucket, ChartSeries, ChartType } from "./chartTypes";
 
 type UniversalChartProps = {
@@ -7,6 +8,7 @@ type UniversalChartProps = {
   series: ChartSeries[];
   chartType?: ChartType;
   height?: number;
+  smooth?: boolean;
 };
 
 export function UniversalChart({
@@ -14,8 +16,9 @@ export function UniversalChart({
   series,
   chartType = "bar",
   height = 320,
+  smooth = false,
 }: UniversalChartProps) {
-  const option = useMemo(() => {
+  const option = useMemo<EChartsOption>(() => {
     const labels = buckets.map((bucket) => bucket.label);
 
     return {
@@ -49,13 +52,13 @@ export function UniversalChart({
         name: item.name,
         type: chartType === "area" ? "line" : chartType,
         data: item.data,
-        smooth: chartType !== "bar",
+        smooth,
         areaStyle: chartType === "area" ? { opacity: 0.22 } : undefined,
         itemStyle: item.color ? { color: item.color } : undefined,
         barMaxWidth: 44,
       })),
     };
-  }, [buckets, chartType, series]);
+  }, [buckets, chartType, series, smooth]);
 
   return (
     <ReactECharts
