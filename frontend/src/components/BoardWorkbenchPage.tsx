@@ -114,7 +114,7 @@ export function BoardWorkbenchPage({
         </section>
       ) : null}
 
-      <section className="split-layout split-layout--wide-left">
+      <section className="analysis-stack" aria-label="板块分析主线">
         <div className="panel">
           <div className="panel-head">
             <div>
@@ -127,7 +127,7 @@ export function BoardWorkbenchPage({
             <AnalyticsGrid
               rows={drilldownRows}
               columns={columns}
-              height={520}
+              height={560}
               onRowClick={onSelectObject}
             />
           ) : (
@@ -148,7 +148,7 @@ export function BoardWorkbenchPage({
               buckets={boardChartBuckets}
               series={boardChartSeries}
               chartType="bar"
-              height={300}
+              height={360}
             />
           ) : (
             <EmptyState title="暂无板块参考" text="右侧参考图只展示同级板块指标，当前月份没有数据。" />
