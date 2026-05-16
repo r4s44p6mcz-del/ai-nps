@@ -783,7 +783,7 @@ blockquote {
   color: #253244;
 }
 
-.nps-tab.active {
+.nps-tab--active {
   background: #ecf5b9;
   border-color: #b4d719;
   color: #181818;

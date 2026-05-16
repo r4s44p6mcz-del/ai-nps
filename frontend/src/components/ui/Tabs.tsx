@@ -64,7 +64,7 @@ export function Tabs({
             buttonRefs.current[index] = element;
           }}
           id={`${idPrefix}-${item.key}`}
-          className={`nps-tab ${item.key === value ? "active" : ""}`}
+          className={`nps-tab ${item.key === value ? "nps-tab--active" : ""}`}
           type="button"
           role="tab"
           tabIndex={item.key === value ? 0 : -1}
