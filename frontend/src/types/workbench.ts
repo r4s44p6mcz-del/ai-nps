@@ -77,3 +77,108 @@ export type EvidenceSetResponse = {
   evidence: Array<Record<string, unknown>>;
   issue_candidates: Array<Record<string, unknown>>;
 };
+
+export type MonthSummary = {
+  period_key: string;
+  response_count: number;
+  survey_version_ids: string[];
+  question_count: number;
+  data_quality_warnings: string[];
+};
+
+export type AnalysisObjectSummary = {
+  object_id: string;
+  question_id: string;
+  display_name: string;
+  analysis_level: string;
+  parent_object_id?: string | null;
+  comparable_group: string;
+  business_domain: string;
+  survey_path: string[];
+  has_score: boolean;
+  has_choice: boolean;
+  has_text: boolean;
+  reached_count: number;
+  answered_count: number;
+};
+
+export type MetricSnapshot = {
+  object_id: string;
+  display_name: string;
+  analysis_level: string;
+  comparable_group: string;
+  metric: {
+    n: number;
+    mean?: number | null;
+    promoter_count?: number;
+    passive_count?: number;
+    detractor_count?: number;
+    nps_like?: number | null;
+    low_rate_0_8?: number | null;
+    [key: string]: unknown;
+  };
+};
+
+export type MonthDashboardResponse = {
+  period_key: string;
+  response_count: number;
+  overall: MetricSnapshot | null;
+  board_metrics: MetricSnapshot[];
+  data_quality_warnings: string[];
+};
+
+export type SurveyContextResponse = {
+  period_key: string;
+  original_sections: Array<{
+    section_key: string;
+    display_name: string;
+    questions: Array<{
+      question_id: string;
+      display_name: string;
+      question_type: string;
+      options: string[];
+      survey_path: string[];
+      reached_count: number;
+    }>;
+  }>;
+  graph: {
+    nodes: Array<{ id: string; label: string; analysis_level: string; business_domain: string }>;
+    edges: Array<{
+      source: string;
+      target: string;
+      label: string;
+      condition: Record<string, unknown>;
+    }>;
+  };
+  change_history: Array<{
+    change_type: string;
+    source_question_id?: string | null;
+    target_question_id?: string | null;
+    summary: string;
+    confidence: number;
+  }>;
+};
+
+export type RawAnswerPage = {
+  period_key: string;
+  total: number;
+  limit: number;
+  offset: number;
+  rows: Array<{
+    response_id: string;
+    source_id?: string | null;
+    period_key: string;
+    survey_version_id: string;
+    business_domain: string;
+    survey_path: string[];
+    question_id: string;
+    question_text: string;
+    answer_kind: string;
+    answer_value?: string | number | null;
+    option_label?: string | null;
+    text_value?: string | null;
+    node_state: string;
+    excel_row_index?: number | null;
+    excel_column_name?: string | null;
+  }>;
+};

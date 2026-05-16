@@ -1,9 +1,14 @@
 import type {
+  AnalysisObjectSummary,
   AnswerBundleResponse,
   EvidenceSetResponse,
+  MonthDashboardResponse,
+  MonthSummary,
   ModuleSummary,
   QuestionSummary,
+  RawAnswerPage,
   ScopeSummary,
+  SurveyContextResponse,
   SurveyTreeResponse,
 } from "./types/workbench";
 
@@ -83,6 +88,46 @@ export function fetchHarnessInfo() {
 
 export function fetchScopes() {
   return fetchJson<ScopeSummary[]>("/api/scopes", "Failed to fetch scopes");
+}
+
+export function fetchMonths() {
+  return fetchJson<MonthSummary[]>("/api/months", "Failed to fetch months");
+}
+
+export function fetchMonthDashboard(periodKey: string) {
+  return fetchJson<MonthDashboardResponse>(
+    `/api/months/${encodeURIComponent(periodKey)}/dashboard`,
+    "Failed to fetch month dashboard",
+  );
+}
+
+export function fetchAnalysisObjects(periodKey: string) {
+  return fetchJson<AnalysisObjectSummary[]>(
+    `/api/months/${encodeURIComponent(periodKey)}/analysis-objects`,
+    "Failed to fetch analysis objects",
+  );
+}
+
+export function fetchSurveyContext(periodKey: string) {
+  return fetchJson<SurveyContextResponse>(
+    `/api/months/${encodeURIComponent(periodKey)}/survey-context`,
+    "Failed to fetch survey context",
+  );
+}
+
+export function fetchRawAnswers(
+  periodKey: string,
+  params?: { questionId?: string; limit?: number; offset?: number },
+) {
+  const search = new URLSearchParams();
+  if (params?.questionId) search.set("question_id", params.questionId);
+  if (params?.limit) search.set("limit", String(params.limit));
+  if (params?.offset) search.set("offset", String(params.offset));
+  const suffix = search.toString() ? `?${search.toString()}` : "";
+  return fetchJson<RawAnswerPage>(
+    `/api/months/${encodeURIComponent(periodKey)}/raw-answers${suffix}`,
+    "Failed to fetch raw answers",
+  );
 }
 
 export function fetchScopeSummary(scopeId: string) {
