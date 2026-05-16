@@ -7,7 +7,6 @@ import {
   fetchSurveyContext,
 } from "./api";
 import { BoardWorkbenchPage } from "./components/BoardWorkbenchPage";
-import { HarnessDrawer } from "./components/HarnessDrawer";
 import { MonthDashboardPage } from "./components/MonthDashboardPage";
 import { RawDataBrowserPage } from "./components/RawDataBrowserPage";
 import { SurveyContextDrawer } from "./components/SurveyContextDrawer";
@@ -35,7 +34,6 @@ export default function App() {
   const [selectedBoardId, setSelectedBoardId] = useState<string | null>(null);
   const [tab, setTab] = useState<AppTab>("dashboard");
   const [surveyDrawerOpen, setSurveyDrawerOpen] = useState(false);
-  const [harnessDrawerOpen, setHarnessDrawerOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [auxLoading, setAuxLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -220,13 +218,7 @@ export default function App() {
         />
       ) : null}
 
-      {tab === "raw" ? (
-        <RawDataBrowserPage
-          month={selectedMonth}
-          page={rawAnswers}
-          onOpenHarness={() => setHarnessDrawerOpen(true)}
-        />
-      ) : null}
+      {tab === "raw" ? <RawDataBrowserPage month={selectedMonth} page={rawAnswers} /> : null}
 
       <SurveyContextDrawer
         open={surveyDrawerOpen}
@@ -234,7 +226,6 @@ export default function App() {
         context={surveyContext}
         month={selectedMonth}
       />
-      <HarnessDrawer open={harnessDrawerOpen} onClose={() => setHarnessDrawerOpen(false)} />
     </div>
   );
 }
