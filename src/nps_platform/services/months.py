@@ -31,7 +31,14 @@ class MonthService:
                     .where(month_expr == period_key)
                     .distinct()
                 ).all()
-                question_count = session.scalar(select(func.count(QuestionNode.id))) or 0
+                if survey_version_ids:
+                    question_count = session.scalar(
+                        select(func.count(QuestionNode.id)).where(
+                            QuestionNode.survey_version_id.in_(survey_version_ids)
+                        )
+                    ) or 0
+                else:
+                    question_count = 0
                 summaries.append(
                     MonthSummary(
                         period_key=period_key,

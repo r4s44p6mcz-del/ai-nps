@@ -14,10 +14,22 @@ class AnalysisObjectService:
 
     def list_objects(self, period_key: str) -> list[AnalysisObjectSummary]:
         with self.session_factory() as session:
+            month_expr = Response.attributes_json.op("->>")(RESPONSE_MONTH_COLUMN)
+            survey_version_ids = session.scalars(
+                select(Response.survey_version_id)
+                .where(month_expr == period_key)
+                .distinct()
+            ).all()
+            if not survey_version_ids:
+                return []
             response_ids = select(Response.id).where(
-                Response.attributes_json.op("->>")(RESPONSE_MONTH_COLUMN) == period_key
+                month_expr == period_key
             )
-            nodes = session.scalars(select(QuestionNode).order_by(QuestionNode.ordinal)).all()
+            nodes = session.scalars(
+                select(QuestionNode)
+                .where(QuestionNode.survey_version_id.in_(survey_version_ids))
+                .order_by(QuestionNode.ordinal)
+            ).all()
             parent_ids = {
                 node.id: node.parent_question_id
                 for node in nodes
