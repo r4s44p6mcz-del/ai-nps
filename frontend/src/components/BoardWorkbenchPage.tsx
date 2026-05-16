@@ -179,7 +179,7 @@ function toPercentPoint(value: unknown) {
 
 function formatInteger(value: unknown) {
   const numberValue = asNumberOrNull(value);
-  return numberValue === null ? "0" : new Intl.NumberFormat("zh-CN").format(numberValue);
+  return numberValue === null ? "-" : new Intl.NumberFormat("zh-CN").format(numberValue);
 }
 
 function integerFormatter(params: ValueFormatterParams<AnalysisObjectSummary, number>) {

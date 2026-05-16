@@ -232,7 +232,7 @@ function formatPercentPoint(value: unknown) {
 
 function formatInteger(value: unknown) {
   const numberValue = asNumberOrNull(value);
-  return numberValue === null ? "0" : new Intl.NumberFormat("zh-CN").format(numberValue);
+  return numberValue === null ? "-" : new Intl.NumberFormat("zh-CN").format(numberValue);
 }
 
 function percentPointFormatter(params: ValueFormatterParams<BoardGridRow, number | null>) {
@@ -244,5 +244,5 @@ function fixedOneFormatter(params: ValueFormatterParams<BoardGridRow, number | n
 }
 
 function integerFormatter(params: ValueFormatterParams<BoardGridRow, number | null>) {
-  return params.value === null || params.value === undefined ? "0" : formatInteger(params.value);
+  return formatInteger(params.value);
 }
