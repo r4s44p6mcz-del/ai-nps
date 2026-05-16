@@ -1,3 +1,5 @@
+from sqlalchemy import UniqueConstraint
+
 from nps_platform.db import Base
 from nps_platform.models.core import QuestionNode, SurveyQuestionLink
 from nps_platform.models import analytics, ai, core, raw, semantic
@@ -22,6 +24,20 @@ def test_question_node_has_p0_analysis_contract_columns():
     assert "survey_path_json" in columns
 
 
+def test_question_node_p0_columns_have_defaults():
+    columns = QuestionNode.__table__.columns
+
+    analysis_level = columns["analysis_level"]
+    assert analysis_level.nullable is False
+    assert analysis_level.default is not None
+    assert analysis_level.server_default is not None
+
+    survey_path_json = columns["survey_path_json"]
+    assert survey_path_json.nullable is False
+    assert survey_path_json.default is not None
+    assert survey_path_json.server_default is not None
+
+
 def test_survey_question_link_table_exists():
     assert SurveyQuestionLink.__tablename__ == "survey_question_link"
     columns = SurveyQuestionLink.__table__.columns
@@ -31,3 +47,40 @@ def test_survey_question_link_table_exists():
     assert "link_type" in columns
     assert "confidence" in columns
     assert "evidence_json" in columns
+
+
+def test_survey_question_link_has_unique_contract():
+    unique_constraints = [
+        constraint
+        for constraint in SurveyQuestionLink.__table_args__
+        if isinstance(constraint, UniqueConstraint)
+    ]
+
+    assert any(
+        [column.name for column in constraint.columns]
+        == ["source_question_id", "target_question_id", "link_type"]
+        for constraint in unique_constraints
+    )
+
+
+def test_survey_question_link_has_target_index():
+    indexes = SurveyQuestionLink.__table__.indexes
+
+    assert any(
+        index.name == "ix_survey_question_link_target"
+        and [column.name for column in index.columns] == ["target_question_id"]
+        for index in indexes
+    )
+
+
+def test_survey_question_link_question_foreign_keys():
+    columns = SurveyQuestionLink.__table__.columns
+
+    for column_name in ["source_question_id", "target_question_id"]:
+        foreign_keys = columns[column_name].foreign_keys
+        assert len(foreign_keys) == 1
+
+        foreign_key = next(iter(foreign_keys))
+        assert foreign_key.column.table.schema == "core"
+        assert foreign_key.column.table.name == "question_node"
+        assert foreign_key.column.name == "id"

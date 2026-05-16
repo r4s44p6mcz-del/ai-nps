@@ -2,6 +2,7 @@ from datetime import datetime
 from uuid import uuid4
 
 from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import text as sa_text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -37,11 +38,21 @@ class QuestionNode(Base):
     ordinal: Mapped[int] = mapped_column(Integer, nullable=False)
     confidence: Mapped[float] = mapped_column(Float, default=1.0, nullable=False)
     evidence_json: Mapped[dict] = mapped_column(JSONB, default=dict, nullable=False)
-    analysis_level: Mapped[str] = mapped_column(String(64), default="question", nullable=False)
+    analysis_level: Mapped[str] = mapped_column(
+        String(64),
+        default="question",
+        server_default="question",
+        nullable=False,
+    )
     parent_question_id: Mapped[str | None] = mapped_column(ForeignKey("core.question_node.id"))
     comparable_group: Mapped[str | None] = mapped_column(String(128))
     business_domain: Mapped[str | None] = mapped_column(String(128))
-    survey_path_json: Mapped[list] = mapped_column(JSONB, default=list, nullable=False)
+    survey_path_json: Mapped[list] = mapped_column(
+        JSONB,
+        default=list,
+        server_default=sa_text("'[]'::jsonb"),
+        nullable=False,
+    )
 
 
 class QuestionOption(Base):
