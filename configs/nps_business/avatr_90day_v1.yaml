@@ -1,0 +1,924 @@
+model:
+  model_key: avatr_nps_90day
+  version: v1
+  source_sheet_name: 90天NPS源数据
+
+identity:
+  survey_dispatch_id:
+    source_column_letter: A
+    source_column_name: 问卷下发ID
+    required: true
+    unique: true
+
+attributes:
+  submission:
+    submitted_at:
+      column: BD
+      source_column_name: 提交时间
+      parser: datetime
+    submitted_month:
+      column: BE
+      source_column_name: 提交月份
+      parser: month
+      primary_period: true
+    triggered_at:
+      column: BI
+      source_column_name: 触发时间
+      parser: datetime
+  collection:
+    answer_duration_seconds:
+      column: BF
+      source_column_name: 答题时长
+      parser: number
+    ip_address:
+      column: BG
+      source_column_name: IP地址
+      parser: text
+      privacy_level: sensitive
+    platform_type:
+      column: BH
+      source_column_name: 平台类型
+      parser: single_enum
+  profile:
+    region:
+      column: BJ
+      source_column_name: 大区
+      parser: single_enum
+    city:
+      column: BK
+      source_column_name: 城市
+      parser: single_enum
+    store:
+      column: BL
+      source_column_name: 门店
+      parser: single_enum
+    vehicle_model:
+      column: BM
+      source_column_name: 车型
+      parser: single_enum
+    gender:
+      column: BN
+      source_column_name: 性别
+      parser: single_enum
+      nullable: true
+    age:
+      column: BO
+      source_column_name: 年龄
+      parser: integer
+      nullable: true
+    external_source_id:
+      column: BP
+      source_column_name: SourceID
+      parser: identifier
+      high_cardinality: true
+    customer_number:
+      column: BT
+      source_column_name: 客户靓号
+      parser: identifier
+      privacy_level: quasi_identifier
+      high_cardinality: true
+
+groups:
+  - group_code: overall
+    name: 综合
+    group_kind: root
+    business_domain: 综合
+    fields:
+      - field_code: overall_nps
+        field_collection: nps
+        field_role: nps
+        question_intent: nps
+        answer_type: NPS_SCORE
+        column: B
+        source_column_name: 综合您的整体体验，您有多大可能推荐阿维塔？
+      - field_code: overall_recommendation_reason_text
+        field_collection: recommendation_reasons
+        field_role: recommendation_reason_text
+        question_intent: recommendation_reason
+        answer_type: TEXT
+        column: C
+        source_column_name: 请填写您给出该分数的原因：
+      - field_code: overall_recommendation_reason_options
+        field_collection: recommendation_reasons
+        field_role: recommendation_reason_enum_array
+        question_intent: recommendation_reason
+        answer_type: ENUM_ARRAY
+        column: D
+        source_column_name: 您觉得阿维塔的哪些方面值得推荐？
+        parser: { split_by: "," }
+      - field_code: overall_improvement_opportunities
+        field_collection: improvement_opportunities
+        field_role: improvement_opportunity_enum_array
+        question_intent: improvement_opportunity
+        answer_type: ENUM_ARRAY
+        column: E
+        source_column_name: 您认为阿维塔哪些方面提升后会增加您的推荐意愿？
+        parser: { split_by: "," }
+
+  - group_code: sales_service
+    name: 销售服务
+    group_kind: domain
+    business_domain: 销售服务
+    parent_group_code: overall
+    fields:
+      - field_code: sales_service_nps
+        field_collection: nps
+        field_role: nps
+        question_intent: nps
+        answer_type: NPS_SCORE
+        column: F
+        source_column_name: 销售服务
+      - field_code: sales_service_recommendation_reasons
+        field_collection: recommendation_reasons
+        field_role: recommendation_reason_enum_array
+        question_intent: recommendation_reason
+        answer_type: ENUM_ARRAY
+        column: G
+        source_column_name: 购车环节哪些方面体验较好，导致您愿意推荐?
+        parser: { split_by: "," }
+      - field_code: sales_service_improvement_opportunities
+        field_collection: improvement_opportunities
+        field_role: improvement_opportunity_enum_array
+        question_intent: improvement_opportunity
+        answer_type: ENUM_ARRAY
+        column: H
+        source_column_name: 购车环节哪些方面体验提升后，能增加您的推荐意愿？
+        parser: { split_by: "," }
+      - field_code: sales_service_feedback
+        field_collection: subjective_feedbacks
+        field_role: subjective_feedback_text
+        question_intent: subjective_feedback
+        answer_type: TEXT
+        column: I
+        source_column_name: 购车环节主观反馈
+
+  - group_code: delivery_service
+    name: 交付服务
+    group_kind: domain
+    business_domain: 交付服务
+    parent_group_code: overall
+    fields:
+      - field_code: delivery_service_nps
+        field_collection: nps
+        field_role: nps
+        question_intent: nps
+        answer_type: NPS_SCORE
+        column: J
+        source_column_name: 交付服务
+      - field_code: delivery_service_recommendation_reasons
+        field_collection: recommendation_reasons
+        field_role: recommendation_reason_enum_array
+        question_intent: recommendation_reason
+        answer_type: ENUM_ARRAY
+        column: K
+        source_column_name: 交车环节哪些方面体验较好，导致您愿意推荐?
+        parser: { split_by: "," }
+      - field_code: delivery_service_improvement_opportunities
+        field_collection: improvement_opportunities
+        field_role: improvement_opportunity_enum_array
+        question_intent: improvement_opportunity
+        answer_type: ENUM_ARRAY
+        column: L
+        source_column_name: 交车环节 哪些方面体验提升后，能增加您的推荐意愿？
+        parser: { split_by: "," }
+      - field_code: delivery_service_feedback
+        field_collection: subjective_feedbacks
+        field_role: subjective_feedback_text
+        question_intent: subjective_feedback
+        answer_type: TEXT
+        column: M
+        source_column_name: 交车环节主观反馈
+
+  - group_code: after_sales
+    name: 售后服务
+    group_kind: routing_domain
+    business_domain: 售后服务
+    parent_group_code: overall
+    fields:
+      - field_code: has_maintenance_visit
+        field_collection: routing_questions
+        field_role: routing_single_enum
+        question_intent: routing
+        answer_type: SINGLE_ENUM
+        column: N
+        source_column_name: 请问您是否有进店做过维保服务？
+
+  - group_code: maintenance_service
+    name: 维保服务
+    group_kind: conditional_domain
+    business_domain: 售后服务
+    parent_group_code: after_sales
+    fields:
+      - field_code: maintenance_service_nps
+        field_collection: nps
+        field_role: nps
+        question_intent: nps
+        answer_type: NPS_SCORE
+        column: O
+        source_column_name: 售后服务
+      - field_code: maintenance_service_recommendation_reasons
+        field_collection: recommendation_reasons
+        field_role: recommendation_reason_enum_array
+        question_intent: recommendation_reason
+        answer_type: ENUM_ARRAY
+        column: P
+        source_column_name: 维保环节哪些方面体验较好，导致您愿意推荐?
+        parser: { split_by: "," }
+      - field_code: maintenance_service_improvement_opportunities
+        field_collection: improvement_opportunities
+        field_role: improvement_opportunity_enum_array
+        question_intent: improvement_opportunity
+        answer_type: ENUM_ARRAY
+        column: Q
+        source_column_name: 维保环节 哪些方面体验提升后，能增加您的推荐意愿？
+        parser: { split_by: "," }
+      - field_code: maintenance_service_feedback
+        field_collection: subjective_feedbacks
+        field_role: subjective_feedback_text
+        question_intent: subjective_feedback
+        answer_type: TEXT
+        column: R
+        source_column_name: 维保环节主观反馈
+
+  - group_code: after_sales_support
+    name: 售后支持服务
+    group_kind: conditional_domain
+    business_domain: 售后服务
+    parent_group_code: after_sales
+    fields:
+      - field_code: after_sales_support_nps
+        field_collection: nps
+        field_role: nps
+        question_intent: nps
+        answer_type: NPS_SCORE
+        column: S
+        source_column_name: 售后服务_1
+      - field_code: after_sales_support_recommendation_reasons
+        field_collection: recommendation_reasons
+        field_role: recommendation_reason_enum_array
+        question_intent: recommendation_reason
+        answer_type: ENUM_ARRAY
+        column: T
+        source_column_name: 售后环节哪些方面体验较好，导致您愿意推荐?
+        parser: { split_by: "," }
+      - field_code: after_sales_support_improvement_opportunities
+        field_collection: improvement_opportunities
+        field_role: improvement_opportunity_enum_array
+        question_intent: improvement_opportunity
+        answer_type: ENUM_ARRAY
+        column: U
+        source_column_name: 售后环节 哪些方面体验提升后，能增加您的推荐意愿？
+        parser: { split_by: "," }
+      - field_code: after_sales_support_feedback
+        field_collection: subjective_feedbacks
+        field_role: subjective_feedback_text
+        question_intent: subjective_feedback
+        answer_type: TEXT
+        column: V
+        source_column_name: 售后环节主观反馈
+
+  - group_code: brand_image
+    name: 品牌形象
+    group_kind: domain
+    business_domain: 品牌形象
+    parent_group_code: overall
+    fields:
+      - field_code: brand_image_nps
+        field_collection: nps
+        field_role: nps
+        question_intent: nps
+        answer_type: NPS_SCORE
+        column: BQ
+        source_column_name: 品牌形象
+      - field_code: brand_image_recommendation_reasons
+        field_collection: recommendation_reasons
+        field_role: recommendation_reason_enum_array
+        question_intent: recommendation_reason
+        answer_type: ENUM_ARRAY
+        column: W
+        source_column_name: 您因为【品牌形象】愿意推荐的主要原因是？
+        parser: { split_by: "," }
+      - field_code: brand_image_improvement_opportunities
+        field_collection: improvement_opportunities
+        field_role: improvement_opportunity_enum_array
+        question_intent: improvement_opportunity
+        answer_type: ENUM_ARRAY
+        column: X
+        source_column_name: 【品牌形象】哪些方面提升后会增加您的推荐意愿？
+        parser: { split_by: "," }
+      - field_code: brand_image_feedback
+        field_collection: subjective_feedbacks
+        field_role: subjective_feedback_text
+        question_intent: subjective_feedback
+        answer_type: TEXT
+        column: Y
+        source_column_name: 品牌形象主观反馈
+
+  - group_code: product_quality
+    name: 产品质量
+    group_kind: diagnostic_domain
+    business_domain: 质量表现
+    parent_group_code: overall
+    fields:
+      - field_code: product_quality_reason
+        field_collection: routing_questions
+        field_role: routing_single_enum
+        question_intent: routing
+        answer_type: SINGLE_ENUM
+        column: Z
+        source_column_name: 您因【产品质量】而犹豫推荐，是因为以下哪个因素？
+
+  - group_code: actual_quality_issue
+    name: 实际质量问题
+    group_kind: diagnostic_domain
+    business_domain: 质量表现
+    parent_group_code: product_quality
+    fields:
+      - field_code: quality_issue_resolution_status
+        field_collection: diagnostic_fields
+        field_role: resolution_status_single_enum
+        question_intent: resolution_status
+        answer_type: SINGLE_ENUM
+        column: AA
+        source_column_name: 您遇到的质量问题是否已经被解决？
+      - field_code: actual_quality_issue_text
+        field_collection: subjective_feedbacks
+        field_role: quality_issue_text
+        question_intent: quality_issue_text
+        answer_type: TEXT
+        column: AB
+        source_column_name: 请填写您遇到的质量问题
+
+  - group_code: quality_concern
+    name: 质量担忧
+    group_kind: diagnostic_domain
+    business_domain: 质量表现
+    parent_group_code: product_quality
+    fields:
+      - field_code: quality_concern_text
+        field_collection: subjective_feedbacks
+        field_role: quality_concern_text
+        question_intent: quality_concern_text
+        answer_type: TEXT
+        column: AC
+        source_column_name: 请填写您担心的质量问题
+
+  - group_code: product_experience
+    name: 产品体验
+    group_kind: domain
+    business_domain: 产品体验
+    parent_group_code: overall
+    fields:
+      - field_code: product_experience_nps
+        field_collection: nps
+        field_role: nps
+        question_intent: nps
+        answer_type: NPS_SCORE
+        column: AD
+        source_column_name: 产品体验
+      - field_code: product_experience_recommendation_reasons
+        field_collection: recommendation_reasons
+        field_role: recommendation_reason_enum_array
+        question_intent: recommendation_reason
+        answer_type: ENUM_ARRAY
+        column: BR
+        source_column_name: 您因为【产品体验】愿意推荐的主要原因是？
+        parser: { split_by: "," }
+      - field_code: product_experience_improvement_opportunities
+        field_collection: improvement_opportunities
+        field_role: improvement_opportunity_enum_array
+        question_intent: improvement_opportunity
+        answer_type: ENUM_ARRAY
+        column: BS
+        source_column_name: 您认为【产品体验】哪些方面提升后会增加您的推荐意愿？
+        parser: { split_by: "," }
+
+  - group_code: exterior_interior_design
+    name: 整体造型设计
+    group_kind: product_attribute
+    business_domain: 产品体验
+    parent_group_code: product_experience
+    fields:
+      - field_code: exterior_interior_design_nps
+        field_collection: nps
+        field_role: nps
+        question_intent: nps
+        answer_type: NPS_SCORE
+        column: AE
+        source_column_name: 您对“整体造型设计”是否满意（含外饰、内饰）?
+      - field_code: exterior_interior_design_judgment_basis
+        field_collection: judgment_basis
+        field_role: judgment_basis_enum_array
+        question_intent: judgment_basis
+        answer_type: ENUM_ARRAY
+        column: AF
+        source_column_name: 针对“整体造型设计”，您是基于哪些内容做出上述判断
+        parser: { split_by: "," }
+      - field_code: exterior_interior_design_dissatisfaction
+        field_collection: subjective_feedbacks
+        field_role: dissatisfaction_feedback_text
+        question_intent: dissatisfaction_feedback
+        answer_type: TEXT
+        column: AG
+        source_column_name: 您认为“整体造型设计”哪些方面让您不满意？（开放题）
+
+  - group_code: exterior_design
+    name: 外观造型
+    group_kind: product_attribute_basis
+    business_domain: 产品体验
+    parent_group_code: exterior_interior_design
+    materialization_rule:
+      source_field: exterior_interior_design_judgment_basis
+      option_value: 外观造型
+  - group_code: interior_design
+    name: 内饰造型
+    group_kind: product_attribute_basis
+    business_domain: 产品体验
+    parent_group_code: exterior_interior_design
+    materialization_rule:
+      source_field: exterior_interior_design_judgment_basis
+      option_value: 内饰造型
+
+  - group_code: endurance_recharge
+    name: 续航补能
+    group_kind: product_attribute
+    business_domain: 产品体验
+    parent_group_code: product_experience
+    fields:
+      - field_code: endurance_recharge_nps
+        field_collection: nps
+        field_role: nps
+        question_intent: nps
+        answer_type: NPS_SCORE
+        column: AH
+        source_column_name: 您对“续航补能”是否满意？
+      - field_code: endurance_judgment_basis
+        field_collection: judgment_basis
+        field_role: judgment_basis_enum_array
+        question_intent: judgment_basis
+        answer_type: ENUM_ARRAY
+        column: AI
+        source_column_name: 针对“续航补能”，您是基于下面的哪些内容做出上述判断
+        parser: { split_by: "," }
+      - field_code: endurance_dissatisfaction
+        field_collection: subjective_feedbacks
+        field_role: dissatisfaction_feedback_text
+        question_intent: dissatisfaction_feedback
+        answer_type: TEXT
+        column: AJ
+        source_column_name: 您认为“续航补能”哪些方面让您不满意？
+
+  - group_code: endurance_range
+    name: 续航
+    group_kind: product_attribute_basis
+    business_domain: 产品体验
+    parent_group_code: endurance_recharge
+    materialization_rule: { source_field: endurance_judgment_basis, option_value: 续航 }
+  - group_code: endurance_energy_consumption
+    name: 能耗
+    group_kind: product_attribute_basis
+    business_domain: 产品体验
+    parent_group_code: endurance_recharge
+    materialization_rule: { source_field: endurance_judgment_basis, option_value: 能耗 }
+  - group_code: charging_experience
+    name: 充电体验
+    group_kind: product_attribute_basis
+    business_domain: 产品体验
+    parent_group_code: endurance_recharge
+    materialization_rule: { source_field: endurance_judgment_basis, option_value: 充电体验 }
+  - group_code: external_discharge
+    name: 车辆对外放电体验
+    group_kind: product_attribute_basis
+    business_domain: 产品体验
+    parent_group_code: endurance_recharge
+    materialization_rule: { source_field: endurance_judgment_basis, option_value: 车辆对外放电体验 }
+
+  - group_code: space_comfort
+    name: 空间舒适体验
+    group_kind: product_attribute
+    business_domain: 产品体验
+    parent_group_code: product_experience
+    fields:
+      - field_code: space_comfort_nps
+        field_collection: nps
+        field_role: nps
+        question_intent: nps
+        answer_type: NPS_SCORE
+        column: AK
+        source_column_name: 您对“空间舒适体验”是否满意？
+      - field_code: space_comfort_judgment_basis
+        field_collection: judgment_basis
+        field_role: judgment_basis_enum_array
+        question_intent: judgment_basis
+        answer_type: ENUM_ARRAY
+        column: AL
+        source_column_name: 针对“空间舒适体验”，您是基于哪些内容做出上述判断
+        parser: { split_by: "," }
+      - field_code: space_comfort_dissatisfaction
+        field_collection: subjective_feedbacks
+        field_role: dissatisfaction_feedback_text
+        question_intent: dissatisfaction_feedback
+        answer_type: TEXT
+        column: AM
+        source_column_name: 您认为“空间舒适体验”哪些方面让您不满意？
+
+  - group_code: static_hmi_comfort
+    name: 人机操作舒适性-静态
+    group_kind: product_attribute_basis
+    business_domain: 产品体验
+    parent_group_code: space_comfort
+    materialization_rule: { source_field: space_comfort_judgment_basis, option_value: 人机操作舒适性-静态 }
+  - group_code: entry_exit_experience
+    name: 上下车体验
+    group_kind: product_attribute_basis
+    business_domain: 产品体验
+    parent_group_code: space_comfort
+    materialization_rule: { source_field: space_comfort_judgment_basis, option_value: 上下车体验 }
+  - group_code: seat_experience
+    name: 座椅体验
+    group_kind: product_attribute_basis
+    business_domain: 产品体验
+    parent_group_code: space_comfort
+    materialization_rule: { source_field: space_comfort_judgment_basis, option_value: 座椅体验 }
+  - group_code: passenger_space
+    name: 乘坐空间
+    group_kind: product_attribute_basis
+    business_domain: 产品体验
+    parent_group_code: space_comfort
+    materialization_rule: { source_field: space_comfort_judgment_basis, option_value: 乘坐空间 }
+  - group_code: climate_experience
+    name: 空调体验
+    group_kind: product_attribute_basis
+    business_domain: 产品体验
+    parent_group_code: space_comfort
+    materialization_rule: { source_field: space_comfort_judgment_basis, option_value: 空调体验 }
+  - group_code: storage_space
+    name: 储物空间
+    group_kind: product_attribute_basis
+    business_domain: 产品体验
+    parent_group_code: space_comfort
+    materialization_rule: { source_field: space_comfort_judgment_basis, option_value: 储物空间 }
+
+  - group_code: driving_experience
+    name: 驾驶体验
+    group_kind: product_attribute
+    business_domain: 产品体验
+    parent_group_code: product_experience
+    fields:
+      - field_code: driving_experience_nps
+        field_collection: nps
+        field_role: nps
+        question_intent: nps
+        answer_type: NPS_SCORE
+        column: AN
+        source_column_name: 您对“驾驶体验”是否满意？
+      - field_code: driving_experience_judgment_basis
+        field_collection: judgment_basis
+        field_role: judgment_basis_enum_array
+        question_intent: judgment_basis
+        answer_type: ENUM_ARRAY
+        column: AO
+        source_column_name: 针对“驾驶体验”，您是基于下面的哪些内容做出上述判断
+        parser: { split_by: "," }
+      - field_code: driving_experience_dissatisfaction
+        field_collection: subjective_feedbacks
+        field_role: dissatisfaction_feedback_text
+        question_intent: dissatisfaction_feedback
+        answer_type: TEXT
+        column: AP
+        source_column_name: 您认为“驾驶体验”哪些方面让您不满意？
+
+  - group_code: driving_basic_quality
+    name: 驾驶基础品质
+    group_kind: product_attribute_basis
+    business_domain: 产品体验
+    parent_group_code: driving_experience
+    materialization_rule: { source_field: driving_experience_judgment_basis, option_value: 驾驶基础品质 }
+  - group_code: dynamic_hmi_comfort
+    name: 人机操作舒适性-动态
+    group_kind: product_attribute_basis
+    business_domain: 产品体验
+    parent_group_code: driving_experience
+    materialization_rule: { source_field: driving_experience_judgment_basis, option_value: 人机操作舒适性-动态 }
+  - group_code: cabin_quietness
+    name: 车内静音效果
+    group_kind: product_attribute_basis
+    business_domain: 产品体验
+    parent_group_code: driving_experience
+    materialization_rule: { source_field: driving_experience_judgment_basis, option_value: 车内静音效果 }
+  - group_code: ride_comfort
+    name: 行驶舒适性
+    group_kind: product_attribute_basis
+    business_domain: 产品体验
+    parent_group_code: driving_experience
+    materialization_rule: { source_field: driving_experience_judgment_basis, option_value: 行驶舒适性 }
+  - group_code: visibility
+    name: 驾乘视野
+    group_kind: product_attribute_basis
+    business_domain: 产品体验
+    parent_group_code: driving_experience
+    materialization_rule: { source_field: driving_experience_judgment_basis, option_value: 驾乘视野 }
+  - group_code: handling_stability
+    name: 操控稳定性体验
+    group_kind: product_attribute_basis
+    business_domain: 产品体验
+    parent_group_code: driving_experience
+    materialization_rule: { source_field: driving_experience_judgment_basis, option_value: 操控稳定性体验 }
+  - group_code: braking_experience
+    name: 制动体验
+    group_kind: product_attribute_basis
+    business_domain: 产品体验
+    parent_group_code: driving_experience
+    materialization_rule: { source_field: driving_experience_judgment_basis, option_value: 制动体验 }
+  - group_code: power_experience
+    name: 动力体验
+    group_kind: product_attribute_basis
+    business_domain: 产品体验
+    parent_group_code: driving_experience
+    materialization_rule: { source_field: driving_experience_judgment_basis, option_value: 动力体验 }
+  - group_code: steering_experience
+    name: 转向体验
+    group_kind: product_attribute_basis
+    business_domain: 产品体验
+    parent_group_code: driving_experience
+    materialization_rule: { source_field: driving_experience_judgment_basis, option_value: 转向体验 }
+
+  - group_code: interior_exterior_quality
+    name: 内外饰品质
+    group_kind: product_attribute
+    business_domain: 产品体验
+    parent_group_code: product_experience
+    fields:
+      - field_code: interior_exterior_quality_nps
+        field_collection: nps
+        field_role: nps
+        question_intent: nps
+        answer_type: NPS_SCORE
+        column: AQ
+        source_column_name: 您对“内外饰品质”是否满意？
+      - field_code: interior_exterior_quality_judgment_basis
+        field_collection: judgment_basis
+        field_role: judgment_basis_enum_array
+        question_intent: judgment_basis
+        answer_type: ENUM_ARRAY
+        column: AR
+        source_column_name: 针对“内外饰品质”，您是基于哪些内容做出上述判断
+        parser: { split_by: "," }
+      - field_code: interior_exterior_quality_dissatisfaction
+        field_collection: subjective_feedbacks
+        field_role: dissatisfaction_feedback_text
+        question_intent: dissatisfaction_feedback
+        answer_type: TEXT
+        column: AS
+        source_column_name: 您认为“内外饰品质”哪些方面让您不满意？
+
+  - group_code: interior_quality
+    name: 内饰品质
+    group_kind: product_attribute_basis
+    business_domain: 产品体验
+    parent_group_code: interior_exterior_quality
+    materialization_rule: { source_field: interior_exterior_quality_judgment_basis, option_value: 内饰品质 }
+  - group_code: exterior_quality
+    name: 外观品质
+    group_kind: product_attribute_basis
+    business_domain: 产品体验
+    parent_group_code: interior_exterior_quality
+    materialization_rule: { source_field: interior_exterior_quality_judgment_basis, option_value: 外观品质 }
+  - group_code: operation_quality
+    name: 操作品质
+    group_kind: product_attribute_basis
+    business_domain: 产品体验
+    parent_group_code: interior_exterior_quality
+    materialization_rule: { source_field: interior_exterior_quality_judgment_basis, option_value: 操作品质 }
+
+  - group_code: smart_space
+    name: 智能空间
+    group_kind: product_attribute
+    business_domain: 产品体验
+    parent_group_code: product_experience
+    fields:
+      - field_code: smart_space_nps
+        field_collection: nps
+        field_role: nps
+        question_intent: nps
+        answer_type: NPS_SCORE
+        column: AT
+        source_column_name: 您对“智能空间”是否满意？
+      - field_code: smart_space_judgment_basis
+        field_collection: judgment_basis
+        field_role: judgment_basis_enum_array
+        question_intent: judgment_basis
+        answer_type: ENUM_ARRAY
+        column: AU
+        source_column_name: 针对“智能空间”，您是基于下面的哪些内容做出上述判断
+        parser: { split_by: "," }
+      - field_code: smart_space_dissatisfaction
+        field_collection: subjective_feedbacks
+        field_role: dissatisfaction_feedback_text
+        question_intent: dissatisfaction_feedback
+        answer_type: TEXT
+        column: AV
+        source_column_name: 您认为“智能空间”哪些方面让您不满意？
+
+  - group_code: mobile_app_remote
+    name: 手机APP远控
+    group_kind: product_attribute_basis
+    business_domain: 产品体验
+    parent_group_code: smart_space
+    materialization_rule: { source_field: smart_space_judgment_basis, option_value: 手机APP远控 }
+  - group_code: electrical_hardware
+    name: 电器硬件体验
+    group_kind: product_attribute_basis
+    business_domain: 产品体验
+    parent_group_code: smart_space
+    materialization_rule: { source_field: smart_space_judgment_basis, option_value: 电器硬件体验 }
+  - group_code: voice_interaction
+    name: 声音交互体验
+    group_kind: product_attribute_basis
+    business_domain: 产品体验
+    parent_group_code: smart_space
+    materialization_rule: { source_field: smart_space_judgment_basis, option_value: 声音交互体验 }
+  - group_code: ui_ux
+    name: UI/UX
+    group_kind: product_attribute_basis
+    business_domain: 产品体验
+    parent_group_code: smart_space
+    materialization_rule: { source_field: smart_space_judgment_basis, option_value: UI/UX }
+  - group_code: visual_interaction
+    name: 视觉交互
+    group_kind: product_attribute_basis
+    business_domain: 产品体验
+    parent_group_code: smart_space
+    materialization_rule: { source_field: smart_space_judgment_basis, option_value: 视觉交互 }
+  - group_code: map_navigation
+    name: 地图导航
+    group_kind: product_attribute_basis
+    business_domain: 产品体验
+    parent_group_code: smart_space
+    materialization_rule: { source_field: smart_space_judgment_basis, option_value: 地图导航 }
+  - group_code: screen_interaction
+    name: 屏幕交互体验
+    group_kind: product_attribute_basis
+    business_domain: 产品体验
+    parent_group_code: smart_space
+    materialization_rule: { source_field: smart_space_judgment_basis, option_value: 屏幕交互体验 }
+  - group_code: scenario_experience
+    name: 多元场景使用体验
+    group_kind: product_attribute_basis
+    business_domain: 产品体验
+    parent_group_code: smart_space
+    materialization_rule: { source_field: smart_space_judgment_basis, option_value: 多元场景使用体验 }
+  - group_code: ecosystem_connection
+    name: 生态互联体验
+    group_kind: product_attribute_basis
+    business_domain: 产品体验
+    parent_group_code: smart_space
+    materialization_rule: { source_field: smart_space_judgment_basis, option_value: 生态互联体验 }
+  - group_code: ota_upgrade
+    name: OTA升级体验
+    group_kind: product_attribute_basis
+    business_domain: 产品体验
+    parent_group_code: smart_space
+    materialization_rule: { source_field: smart_space_judgment_basis, option_value: OTA升级体验 }
+
+  - group_code: adas
+    name: 辅助驾驶
+    group_kind: product_attribute
+    business_domain: 产品体验
+    parent_group_code: product_experience
+    fields:
+      - field_code: adas_nps
+        field_collection: nps
+        field_role: nps
+        question_intent: nps
+        answer_type: NPS_SCORE
+        column: AW
+        source_column_name: 您对“辅助驾驶”是否满意？
+      - field_code: adas_judgment_basis
+        field_collection: judgment_basis
+        field_role: judgment_basis_enum_array
+        question_intent: judgment_basis
+        answer_type: ENUM_ARRAY
+        column: AX
+        source_column_name: 针对“辅助驾驶”，您是基于下面的哪些内容做出上述判断
+        parser: { split_by: "," }
+      - field_code: adas_dissatisfaction
+        field_collection: subjective_feedbacks
+        field_role: dissatisfaction_feedback_text
+        question_intent: dissatisfaction_feedback
+        answer_type: TEXT
+        column: AY
+        source_column_name: 您认为“辅助驾驶”哪些方面让您不满意？
+
+  - group_code: driving_assistance
+    name: 行车辅助体验
+    group_kind: product_attribute_basis
+    business_domain: 产品体验
+    parent_group_code: adas
+    materialization_rule: { source_field: adas_judgment_basis, option_value: 行车辅助体验 }
+  - group_code: parking_assistance
+    name: 泊车辅助体验
+    group_kind: product_attribute_basis
+    business_domain: 产品体验
+    parent_group_code: adas
+    materialization_rule: { source_field: adas_judgment_basis, option_value: 泊车辅助体验 }
+
+  - group_code: health_safety
+    name: 健康安全
+    group_kind: product_attribute
+    business_domain: 产品体验
+    parent_group_code: product_experience
+    fields:
+      - field_code: health_safety_nps
+        field_collection: nps
+        field_role: nps
+        question_intent: nps
+        answer_type: NPS_SCORE
+        column: AZ
+        source_column_name: 您对“健康安全”是否满意？
+      - field_code: health_safety_judgment_basis
+        field_collection: judgment_basis
+        field_role: judgment_basis_enum_array
+        question_intent: judgment_basis
+        answer_type: ENUM_ARRAY
+        column: BA
+        source_column_name: 针对“健康安全”，您是基于下面的哪些内容做出上述判断
+        parser: { split_by: "," }
+      - field_code: health_safety_dissatisfaction
+        field_collection: subjective_feedbacks
+        field_role: dissatisfaction_feedback_text
+        question_intent: dissatisfaction_feedback
+        answer_type: TEXT
+        column: BB
+        source_column_name: 您认为“健康安全”哪些方面让您不满意？
+
+  - group_code: active_safety
+    name: 主动安全
+    group_kind: product_attribute_basis
+    business_domain: 产品体验
+    parent_group_code: health_safety
+    materialization_rule: { source_field: health_safety_judgment_basis, option_value: 主动安全 }
+  - group_code: passive_safety
+    name: 被动安全
+    group_kind: product_attribute_basis
+    business_domain: 产品体验
+    parent_group_code: health_safety
+    materialization_rule: { source_field: health_safety_judgment_basis, option_value: 被动安全 }
+  - group_code: health_experience
+    name: 健康体验
+    group_kind: product_attribute_basis
+    business_domain: 产品体验
+    parent_group_code: health_safety
+    materialization_rule: { source_field: health_safety_judgment_basis, option_value: 健康体验 }
+
+routes:
+  - rule_code: after_sales_no_maintenance
+    owner_group: after_sales
+    source_field: has_maintenance_visit
+    condition: { equals: "否" }
+    trigger: [after_sales_support]
+    skip: [maintenance_service]
+    evidence: { source: docs/nps_business_data_model_review.md, section: "5.3" }
+  - rule_code: after_sales_yes_old_version
+    owner_group: after_sales
+    source_field: has_maintenance_visit
+    survey_version_scope: old_after_sales
+    effective_to: "2026-01-16T08:34:09"
+    condition: { equals: "是" }
+    trigger: [maintenance_service]
+    skip: [after_sales_support]
+    evidence: { source: docs/nps_business_data_model_review.md, section: "5.3" }
+  - rule_code: after_sales_yes_current_version
+    owner_group: after_sales
+    source_field: has_maintenance_visit
+    survey_version_scope: current_after_sales
+    effective_from: "2026-01-16T10:06:29"
+    condition: { equals: "是" }
+    trigger: [maintenance_service, after_sales_support]
+    evidence: { source: docs/nps_business_data_model_review.md, section: "5.3" }
+  - rule_code: product_quality_trigger_current
+    owner_group: overall
+    source_field: overall_improvement_opportunities
+    survey_version_scope: current_quality_followup
+    effective_from: "2026-01-13T00:00:00"
+    condition:
+      all:
+        - contains: "质量表现"
+        - field: overall_nps
+          score_between: [0, 6]
+    trigger: [product_quality]
+    evidence: { source: docs/nps_business_data_model_review.md, section: "7.3" }
+  - rule_code: product_quality_actual_issue
+    owner_group: product_quality
+    source_field: product_quality_reason
+    condition: { equals: "个人车辆遇到质量问题" }
+    trigger: [actual_quality_issue]
+    skip: [quality_concern]
+    evidence: { source: docs/nps_business_data_model_review.md, section: "7.3" }
+  - rule_code: product_quality_concern
+    owner_group: product_quality
+    source_field: product_quality_reason
+    condition: { equals: "没遇到过质量问题，但担心产品质量" }
+    trigger: [quality_concern]
+    skip: [actual_quality_issue]
+    evidence: { source: docs/nps_business_data_model_review.md, section: "7.3" }

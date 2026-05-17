@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from nps_platform.api.routes_ai import router as ai_router
 from nps_platform.api.routes_analysis import router as analysis_router
+from nps_platform.api.routes_business import router as business_router
 from nps_platform.api.routes_survey import router as survey_router
 from nps_platform.api.routes_workbench import router as workbench_router
 from nps_platform.schemas.api import HealthResponse
@@ -28,6 +29,7 @@ def create_app() -> FastAPI:
     app.include_router(analysis_router)
     app.include_router(ai_router)
     app.include_router(workbench_router)
+    app.include_router(business_router)
     return app
 
 

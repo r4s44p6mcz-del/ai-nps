@@ -12,7 +12,7 @@ if str(SRC_PATH) not in sys.path:
 
 from nps_platform.config import Settings  # noqa: E402
 from nps_platform.db import Base  # noqa: E402
-from nps_platform.models import ai, analytics, core, raw, semantic  # noqa: E402,F401
+from nps_platform.models import ai, analytics, business, core, raw, semantic  # noqa: E402,F401
 
 config = context.config
 if config.config_file_name is not None:
