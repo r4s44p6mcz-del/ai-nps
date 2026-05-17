@@ -8,6 +8,9 @@ from nps_platform.schemas.workbench import (
     AnalysisObjectDetailResponse,
     AnalysisObjectSummary,
     AnswerBundleResponse,
+    DataObjectDetail,
+    DataObjectRowsPage,
+    DataObjectSummary,
     EvidenceSetResponse,
     HarnessTraceDetail,
     ModuleSummary,
@@ -25,6 +28,7 @@ from nps_platform.schemas.workbench import (
 )
 from nps_platform.services.analysis_details import AnalysisDetailService
 from nps_platform.services.analysis_objects import AnalysisObjectService
+from nps_platform.services.data_objects import DataObjectService
 from nps_platform.services.model_runs import ModelRunService
 from nps_platform.services.months import MonthService
 from nps_platform.services.raw_answers import RawAnswerService
@@ -72,6 +76,10 @@ def structure_gap_service() -> StructureGapService:
     return StructureGapService(Settings().database_url)
 
 
+def data_object_service() -> DataObjectService:
+    return DataObjectService(Settings().database_url)
+
+
 def not_found(exc: ValueError) -> HTTPException:
     return HTTPException(status_code=404, detail=str(exc))
 
@@ -117,6 +125,40 @@ def list_raw_answers(
         offset=offset,
         include_audit=include_audit,
     )
+
+
+@router.get("/months/{period_key}/data-objects", response_model=list[DataObjectSummary])
+def list_data_objects(period_key: str) -> list[DataObjectSummary]:
+    return data_object_service().list_objects(period_key)
+
+
+@router.get("/months/{period_key}/data-objects/{object_key}", response_model=DataObjectDetail)
+def get_data_object(period_key: str, object_key: str) -> DataObjectDetail:
+    try:
+        return data_object_service().get_object(period_key, object_key)
+    except ValueError as exc:
+        raise not_found(exc) from exc
+
+
+@router.get(
+    "/months/{period_key}/data-objects/{object_key}/rows",
+    response_model=DataObjectRowsPage,
+)
+def list_data_object_rows(
+    period_key: str,
+    object_key: str,
+    limit: int = Query(100, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+) -> DataObjectRowsPage:
+    try:
+        return data_object_service().list_rows(
+            period_key,
+            object_key,
+            limit=limit,
+            offset=offset,
+        )
+    except ValueError as exc:
+        raise not_found(exc) from exc
 
 
 @router.get("/months/{period_key}/analysis-objects", response_model=list[AnalysisObjectSummary])

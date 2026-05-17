@@ -327,3 +327,37 @@ class RawAnswerPage(BaseModel):
     limit: int
     offset: int
     rows: list[RawAnswerRow]
+
+
+class DataObjectField(BaseModel):
+    name: str
+    type: str
+    description: str
+    source: str
+    nullable: bool = True
+
+
+class DataObjectSummary(BaseModel):
+    key: str
+    title: str
+    schema_group: str
+    mission: str
+    grain: str
+    default_sort: list[str]
+
+
+class DataObjectDetail(DataObjectSummary):
+    logic: str
+    source_tables: list[str]
+    fields: list[DataObjectField]
+    warnings: list[str]
+    sample_prompts: list[str]
+
+
+class DataObjectRowsPage(BaseModel):
+    period_key: str
+    object_key: str
+    total: int
+    limit: int
+    offset: int
+    rows: list[dict[str, Any]]

@@ -135,6 +135,24 @@ def test_related_objects_api_prevents_service_board_dead_end():
     assert payload["direct_children"] or payload["related_objects"]
 
 
+def test_data_object_catalog_and_rows_api():
+    client = TestClient(create_app())
+    period_key = client.get("/api/months").json()[0]["period_key"]
+
+    catalog = client.get(f"/api/months/{period_key}/data-objects")
+    assert catalog.status_code == 200
+    keys = {item["key"] for item in catalog.json()}
+    assert "quality_structure_gaps" in keys
+
+    detail = client.get(f"/api/months/{period_key}/data-objects/catalog_question_nodes")
+    assert detail.status_code == 200
+    assert detail.json()["fields"]
+
+    rows = client.get(f"/api/months/{period_key}/data-objects/catalog_question_nodes/rows?limit=5")
+    assert rows.status_code == 200
+    assert rows.json()["rows"]
+
+
 def test_analysis_object_semantic_run_api_creates_fake_task_and_harness_trace():
     client = TestClient(create_app())
     period_key = client.get("/api/months").json()[0]["period_key"]
