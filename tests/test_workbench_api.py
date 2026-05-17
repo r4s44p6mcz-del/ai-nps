@@ -108,6 +108,33 @@ def test_analysis_object_detail_api_returns_bundle_driver_semantic_and_harness()
     assert "transparent_fields" in body["harness"]
 
 
+def test_structure_gap_api_returns_actionable_items():
+    client = TestClient(create_app())
+    period_key = client.get("/api/months").json()[0]["period_key"]
+
+    response = client.get(f"/api/months/{period_key}/structure-gaps")
+
+    assert response.status_code == 200
+    rows = response.json()
+    assert isinstance(rows, list)
+    assert all("gap_type" in row and "suggested_action" in row for row in rows)
+
+
+def test_related_objects_api_prevents_service_board_dead_end():
+    client = TestClient(create_app())
+    period_key = client.get("/api/months").json()[0]["period_key"]
+    objects = client.get(f"/api/months/{period_key}/analysis-objects").json()
+    sales = next(item for item in objects if item["display_name"] == "销售服务")
+
+    response = client.get(
+        f"/api/months/{period_key}/analysis-objects/{sales['object_id']}/related"
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["direct_children"] or payload["related_objects"]
+
+
 def test_analysis_object_semantic_run_api_creates_fake_task_and_harness_trace():
     client = TestClient(create_app())
     period_key = client.get("/api/months").json()[0]["period_key"]

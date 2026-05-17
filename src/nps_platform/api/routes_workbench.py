@@ -15,9 +15,11 @@ from nps_platform.schemas.workbench import (
     MonthSummary,
     QuestionSummary,
     RawAnswerPage,
+    RelatedAnalysisObjectsResponse,
     ScopeSummary,
     SemanticRunRequest,
     SemanticRunResponse,
+    StructureGap,
     SurveyContextResponse,
     SurveyTreeResponse,
 )
@@ -27,6 +29,7 @@ from nps_platform.services.model_runs import ModelRunService
 from nps_platform.services.months import MonthService
 from nps_platform.services.raw_answers import RawAnswerService
 from nps_platform.services.semantic_runs import SemanticRunService, SemanticRunValidationError
+from nps_platform.services.structure_gaps import StructureGapService
 from nps_platform.services.survey_context import SurveyContextService
 from nps_platform.services.workbench import WorkbenchService
 
@@ -63,6 +66,10 @@ def raw_answer_service() -> RawAnswerService:
 
 def model_run_service() -> ModelRunService:
     return ModelRunService(Settings().database_url)
+
+
+def structure_gap_service() -> StructureGapService:
+    return StructureGapService(Settings().database_url)
 
 
 def not_found(exc: ValueError) -> HTTPException:
@@ -115,6 +122,25 @@ def list_raw_answers(
 @router.get("/months/{period_key}/analysis-objects", response_model=list[AnalysisObjectSummary])
 def list_analysis_objects(period_key: str) -> list[AnalysisObjectSummary]:
     return analysis_object_service().list_objects(period_key)
+
+
+@router.get("/months/{period_key}/structure-gaps", response_model=list[StructureGap])
+def list_structure_gaps(period_key: str) -> list[StructureGap]:
+    return structure_gap_service().list_gaps(period_key)
+
+
+@router.get(
+    "/months/{period_key}/analysis-objects/{object_id}/related",
+    response_model=RelatedAnalysisObjectsResponse,
+)
+def get_related_analysis_objects(
+    period_key: str,
+    object_id: str,
+) -> RelatedAnalysisObjectsResponse:
+    try:
+        return structure_gap_service().related_objects(period_key, object_id)
+    except ValueError as exc:
+        raise not_found(exc) from exc
 
 
 @router.get(

@@ -216,6 +216,28 @@ class AnalysisObjectDetailResponse(BaseModel):
     harness: HarnessLink
 
 
+class StructureGap(BaseModel):
+    gap_key: str
+    period_key: str
+    question_id: str | None = None
+    display_name: str
+    analysis_level: str | None = None
+    business_domain: str | None = None
+    gap_type: str
+    severity: str
+    summary: str
+    suggested_action: str
+    evidence: dict[str, Any]
+
+
+class RelatedAnalysisObjectsResponse(BaseModel):
+    period_key: str
+    selected_object_id: str
+    direct_children: list[AnalysisObjectSummary]
+    related_objects: list[AnalysisObjectSummary]
+    structure_gaps: list[StructureGap]
+
+
 class MetricSnapshot(BaseModel):
     object_id: str
     display_name: str
