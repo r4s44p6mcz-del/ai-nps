@@ -16,7 +16,7 @@
   Owns question-level metadata: analysis level, parent display name, business domain, comparable group, survey path.
 - Modify: `src/nps_platform/inference/survey_builder.py`  
   Owns inferred parent edges and branch/related links generated from each imported sheet.
-- Modify: `src/nps_platform/importers/excel_importer.py`  
+- Modify: `src/nps_platform/initialization.py`  
   Persists inferred parent relationships, `question_edge`, and `survey_question_link` rows.
 - Create: `src/nps_platform/services/structure_gaps.py`  
   Computes orphan, low-confidence, no-edge-path, no-sample, and template-only structure issues.
@@ -106,7 +106,7 @@ curl -s "http://127.0.0.1:8000/api/months/2025-09/data-objects/quality_structure
 **Files:**
 - Modify: `src/nps_platform/inference/analysis_hierarchy.py`
 - Modify: `src/nps_platform/inference/survey_builder.py`
-- Modify: `src/nps_platform/importers/excel_importer.py`
+- Modify: `src/nps_platform/initialization.py`
 - Test: `tests/test_analysis_hierarchy.py`
 - Test: `tests/test_survey_builder.py`
 
@@ -328,7 +328,7 @@ def _build_hierarchy_edges(nodes: list[QuestionProfile]) -> list[InferredEdge]:
 
 - [ ] **Step 8: Persist inferred parent and link rows**
 
-In `src/nps_platform/importers/excel_importer.py`, find where `QuestionNode` and `QuestionEdge` rows are created. Ensure:
+In `src/nps_platform/initialization.py`, update `_persist_survey()` where `QuestionNode` and `QuestionEdge` rows are created. Ensure:
 
 - `QuestionNode.parent_question_id` is set by resolving `node.parent_display_name` within the same survey version.
 - `hierarchy_inferred` edges are saved to `core.question_edge`.
@@ -349,7 +349,7 @@ Expected: pass.
 - [ ] **Step 10: Commit**
 
 ```bash
-git add src/nps_platform/inference/analysis_hierarchy.py src/nps_platform/inference/survey_builder.py src/nps_platform/importers/excel_importer.py tests/test_analysis_hierarchy.py tests/test_survey_builder.py
+git add src/nps_platform/inference/analysis_hierarchy.py src/nps_platform/inference/survey_builder.py src/nps_platform/initialization.py tests/test_analysis_hierarchy.py tests/test_survey_builder.py
 git commit -m "feat: infer generic survey structure"
 ```
 
