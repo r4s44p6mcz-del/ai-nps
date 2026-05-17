@@ -7,6 +7,7 @@ from nps_platform.models.business import (
     Answer,
     AnswerChoiceItem,
     BusinessGroup,
+    BusinessModel,
     BusinessResponse,
     FieldOption,
     GroupField,
@@ -48,7 +49,10 @@ class BusinessInspectionService:
         kind: str | None = None,
     ) -> list[BusinessGroupSummary]:
         with self.session_factory() as session:
-            statement = select(BusinessGroup)
+            model_id = self._active_model_id(session)
+            if model_id is None:
+                return []
+            statement = select(BusinessGroup).where(BusinessGroup.model_id == model_id)
             if kind:
                 statement = statement.where(BusinessGroup.group_kind == kind)
             groups = session.scalars(
@@ -185,7 +189,6 @@ class BusinessInspectionService:
                     "vehicle_model": attributes.vehicle_model,
                     "gender": attributes.gender,
                     "age": attributes.age,
-                    "customer_number": attributes.customer_number,
                 },
                 group_states=[
                     {
@@ -232,6 +235,14 @@ class BusinessInspectionService:
         if group is None:
             raise ValueError(f"Unknown group_id: {group_id}")
         return group
+
+    def _active_model_id(self, session) -> str | None:
+        return session.scalar(
+            select(BusinessModel.id).order_by(
+                BusinessModel.created_at.desc(),
+                BusinessModel.id.desc(),
+            )
+        )
 
     def _group_stats(self, session, month: str | None) -> dict[str, dict[str, int]]:
         statement = (

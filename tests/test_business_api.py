@@ -53,6 +53,8 @@ def test_business_inspection_api_exposes_month_group_and_trace():
     trace = trace_response.json()
     assert trace["survey_dispatch_id"] == survey_dispatch_id
     assert trace["attributes"]["submitted_month"]
+    assert "customer_number" not in trace["attributes"]
+    assert "ip_address" not in trace["attributes"]
     assert trace["group_states"]
     assert trace["field_states"]
     assert trace["answers"]

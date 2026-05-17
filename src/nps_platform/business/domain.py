@@ -45,6 +45,8 @@ class BusinessField:
     source_column_name: str
     parser: dict[str, Any]
     semantic_boundary: dict[str, Any]
+    effective_from: str | None
+    effective_to: str | None
     ordinal: int
 
 

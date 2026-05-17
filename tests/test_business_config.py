@@ -54,3 +54,24 @@ def test_sensitive_and_high_cardinality_attributes_are_declared():
     assert collection["ip_address"].privacy_level == "sensitive"
     assert profile["customer_number"].privacy_level == "quasi_identifier"
     assert profile["customer_number"].high_cardinality is True
+
+
+def test_canonical_business_config_requires_confirmed_groups():
+    workbook = inspect_workbook(EXCEL_PATH)
+    config = load_business_config(CONFIG_PATH)
+    config.groups = [
+        group for group in config.groups if group.group_code != "brand_image"
+    ]
+
+    with pytest.raises(BusinessConfigValidationError, match="Missing required group"):
+        validate_business_config(config, workbook)
+
+
+def test_materialized_basis_group_must_reference_existing_option():
+    workbook = inspect_workbook(EXCEL_PATH)
+    config = load_business_config(CONFIG_PATH)
+    basis = next(group for group in config.groups if group.group_code == "endurance_range")
+    basis.materialization_rule["option_value"] = "不存在的判断依据"
+
+    with pytest.raises(BusinessConfigValidationError, match="Unknown materialization option"):
+        validate_business_config(config, workbook)

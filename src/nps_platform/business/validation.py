@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 from nps_platform.business.column_refs import column_letter_to_index
@@ -28,6 +29,126 @@ ROLE_ANSWER_TYPES = {
     "quality_concern_text": "TEXT",
     "judgment_basis_enum_array": "ENUM_ARRAY",
     "dissatisfaction_feedback_text": "TEXT",
+}
+
+REQUIRED_GROUP_CODES = {
+    "overall",
+    "sales_service",
+    "delivery_service",
+    "after_sales",
+    "maintenance_service",
+    "after_sales_support",
+    "brand_image",
+    "product_quality",
+    "actual_quality_issue",
+    "quality_concern",
+    "product_experience",
+    "exterior_interior_design",
+    "exterior_design",
+    "interior_design",
+    "endurance_recharge",
+    "endurance_range",
+    "endurance_energy_consumption",
+    "charging_experience",
+    "external_discharge",
+    "space_comfort",
+    "static_hmi_comfort",
+    "entry_exit_experience",
+    "seat_experience",
+    "passenger_space",
+    "climate_experience",
+    "storage_space",
+    "driving_experience",
+    "driving_basic_quality",
+    "dynamic_hmi_comfort",
+    "cabin_quietness",
+    "ride_comfort",
+    "visibility",
+    "handling_stability",
+    "braking_experience",
+    "power_experience",
+    "steering_experience",
+    "interior_exterior_quality",
+    "interior_quality",
+    "exterior_quality",
+    "operation_quality",
+    "smart_space",
+    "mobile_app_remote",
+    "electrical_hardware",
+    "voice_interaction",
+    "ui_ux",
+    "visual_interaction",
+    "map_navigation",
+    "screen_interaction",
+    "scenario_experience",
+    "ecosystem_connection",
+    "ota_upgrade",
+    "adas",
+    "driving_assistance",
+    "parking_assistance",
+    "health_safety",
+    "active_safety",
+    "passive_safety",
+    "health_experience",
+}
+
+REQUIRED_FIELD_CODES = {
+    "overall_nps",
+    "overall_recommendation_reason_text",
+    "overall_recommendation_reason_options",
+    "overall_improvement_opportunities",
+    "sales_service_nps",
+    "sales_service_recommendation_reasons",
+    "sales_service_improvement_opportunities",
+    "sales_service_feedback",
+    "delivery_service_nps",
+    "delivery_service_recommendation_reasons",
+    "delivery_service_improvement_opportunities",
+    "delivery_service_feedback",
+    "has_maintenance_visit",
+    "maintenance_service_nps",
+    "maintenance_service_recommendation_reasons",
+    "maintenance_service_improvement_opportunities",
+    "maintenance_service_feedback",
+    "after_sales_support_nps",
+    "after_sales_support_recommendation_reasons",
+    "after_sales_support_improvement_opportunities",
+    "after_sales_support_feedback",
+    "brand_image_nps",
+    "brand_image_recommendation_reasons",
+    "brand_image_improvement_opportunities",
+    "brand_image_feedback",
+    "product_quality_reason",
+    "quality_issue_resolution_status",
+    "actual_quality_issue_text",
+    "quality_concern_text",
+    "product_experience_nps",
+    "product_experience_recommendation_reasons",
+    "product_experience_improvement_opportunities",
+    "exterior_interior_design_nps",
+    "exterior_interior_design_judgment_basis",
+    "exterior_interior_design_dissatisfaction",
+    "endurance_recharge_nps",
+    "endurance_judgment_basis",
+    "endurance_dissatisfaction",
+    "space_comfort_nps",
+    "space_comfort_judgment_basis",
+    "space_comfort_dissatisfaction",
+    "driving_experience_nps",
+    "driving_experience_judgment_basis",
+    "driving_experience_dissatisfaction",
+    "interior_exterior_quality_nps",
+    "interior_exterior_quality_judgment_basis",
+    "interior_exterior_quality_dissatisfaction",
+    "smart_space_nps",
+    "smart_space_judgment_basis",
+    "smart_space_dissatisfaction",
+    "adas_nps",
+    "adas_judgment_basis",
+    "adas_dissatisfaction",
+    "health_safety_nps",
+    "health_safety_judgment_basis",
+    "health_safety_dissatisfaction",
 }
 
 
@@ -65,6 +186,7 @@ def validate_business_config(
         raise BusinessConfigValidationError("Exactly one root group is required")
 
     group_code_set = set(group_codes)
+    _assert_required_groups(group_code_set)
     for group in config.groups:
         if group.group_kind not in GROUP_KINDS:
             raise BusinessConfigValidationError(f"Invalid group_kind: {group.group_kind}")
@@ -85,6 +207,7 @@ def validate_business_config(
                 )
             field_codes.add(field.field_code)
             _assert_group_field(sheet, headers_by_index, field, identity.source_column_name)
+    _assert_required_fields(field_codes)
 
     for route in config.routes:
         if route.owner_group not in group_code_set:
@@ -96,8 +219,10 @@ def validate_business_config(
         for target in [*route.trigger, *route.skip]:
             if target not in group_code_set:
                 raise BusinessConfigValidationError(f"Unknown route target group {target!r}")
+        _assert_condition_fields(route.condition, field_codes)
 
     _assert_sensitive_attributes(config)
+    _assert_materialization_rules(config, sheet)
 
     return BusinessConfigValidationReport(
         source_sheet_name=sheet.sheet_name,
@@ -107,6 +232,18 @@ def validate_business_config(
         route_count=len(config.routes),
         group_codes=group_codes,
     )
+
+
+def _assert_required_groups(group_code_set: set[str]) -> None:
+    missing = sorted(REQUIRED_GROUP_CODES - group_code_set)
+    if missing:
+        raise BusinessConfigValidationError(f"Missing required group(s): {', '.join(missing)}")
+
+
+def _assert_required_fields(field_codes: set[str]) -> None:
+    missing = sorted(REQUIRED_FIELD_CODES - field_codes)
+    if missing:
+        raise BusinessConfigValidationError(f"Missing required field(s): {', '.join(missing)}")
 
 
 def _source_sheet(config: BusinessConfig, workbook: WorkbookProfile) -> SheetProfile:
@@ -194,3 +331,74 @@ def _assert_sensitive_attributes(config: BusinessConfig) -> None:
         raise BusinessConfigValidationError("customer_number must be quasi_identifier")
     if not customer.high_cardinality:
         raise BusinessConfigValidationError("customer_number must be high_cardinality")
+
+
+def _assert_condition_fields(condition: dict, field_codes: set[str]) -> None:
+    if "all" in condition:
+        for item in condition["all"]:
+            _assert_condition_fields(item, field_codes)
+    field_code = condition.get("field")
+    if field_code and field_code not in field_codes:
+        raise BusinessConfigValidationError(
+            f"Unknown route condition field {field_code!r}"
+        )
+
+
+def _assert_materialization_rules(config: BusinessConfig, sheet: SheetProfile) -> None:
+    field_by_code = {
+        field.field_code: field
+        for group in config.groups
+        for field in group.fields
+    }
+    for group in config.groups:
+        if group.group_kind != "product_attribute_basis":
+            continue
+        source_field_code = group.materialization_rule.get("source_field")
+        option_value = group.materialization_rule.get("option_value")
+        if not source_field_code or not option_value:
+            raise BusinessConfigValidationError(
+                f"Group {group.group_code} must declare materialization source_field "
+                "and option_value"
+            )
+        source_field = field_by_code.get(source_field_code)
+        if source_field is None:
+            raise BusinessConfigValidationError(
+                f"Unknown materialization source_field {source_field_code!r}"
+            )
+        if source_field.answer_type != "ENUM_ARRAY":
+            raise BusinessConfigValidationError(
+                f"Materialization source_field {source_field_code!r} must be ENUM_ARRAY"
+            )
+        observed = _observed_normalized_options(sheet, source_field)
+        normalized_option = _normalize_option_value(str(option_value))
+        if normalized_option not in observed:
+            raise BusinessConfigValidationError(
+                f"Unknown materialization option {option_value!r} for field {source_field_code!r}"
+            )
+
+
+def _observed_normalized_options(
+    sheet: SheetProfile,
+    field: GroupFieldConfig,
+) -> set[str]:
+    if not field.source_column_name:
+        return set()
+    split_by = field.parser.get("split_by", ",")
+    observed: set[str] = set()
+    for row in sheet.rows:
+        value = row.get(field.source_column_name)
+        if value is None or str(value).strip() == "":
+            continue
+        for item in str(value).split(split_by):
+            if item.strip():
+                observed.add(_normalize_option_value(item))
+    return observed
+
+
+def _normalize_option_value(value: str) -> str:
+    normalized = re.sub(r"\s+", " ", value.strip())
+    if "（" in normalized:
+        return normalized.split("（", 1)[0].strip()
+    if "(" in normalized:
+        return normalized.split("(", 1)[0].strip()
+    return normalized

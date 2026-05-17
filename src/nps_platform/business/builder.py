@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from nps_platform.business.column_refs import column_letter_to_index
@@ -52,7 +52,13 @@ def build_business_response(
     answers = _parse_answers(model, row)
     answers_by_field = {answer.field_code: answer for answer in answers}
     group_states = _compute_group_states(model, row, answers_by_field, attributes)
-    field_states = _compute_field_states(model, row, answers_by_field, group_states)
+    field_states = _compute_field_states(
+        model,
+        row,
+        answers_by_field,
+        group_states,
+        attributes,
+    )
     group_states = _with_answer_states(model, group_states, field_states)
 
     return BusinessResponse(
@@ -140,6 +146,8 @@ def _build_fields(config: BusinessConfig) -> list[BusinessField]:
                     source_column_name=field.source_column_name or "",
                     parser=field.parser,
                     semantic_boundary=field.semantic_boundary,
+                    effective_from=field.effective_from,
+                    effective_to=field.effective_to,
                     ordinal=field.ordinal or ordinal,
                 )
             )
@@ -230,6 +238,8 @@ def _parse_attributes(model: BusinessModel, row: dict[str, Any]) -> dict[str, An
 def _parse_attribute_value(value: Any, parser: str) -> Any:
     if not _has_value(value):
         return None
+    if parser == "datetime":
+        return _parse_datetime_attribute(value)
     if parser == "integer":
         try:
             return int(float(value))
@@ -241,6 +251,11 @@ def _parse_attribute_value(value: Any, parser: str) -> Any:
         except (TypeError, ValueError):
             return None
     return value
+
+
+def _parse_datetime_attribute(value: Any) -> str | None:
+    parsed = _parse_datetime(value)
+    return parsed.isoformat() if parsed else None
 
 
 def _parse_answers(model: BusinessModel, row: dict[str, Any]) -> list[BusinessAnswer]:
@@ -322,22 +337,25 @@ def _compute_group_states(
 ) -> dict[str, BusinessGroupState]:
     states: dict[str, BusinessGroupState] = {}
     for group in model.groups:
-        base_reached = group.group_kind in {
-            "root",
-            "domain",
-            "routing_domain",
-            "product_attribute",
-        }
-        has_answer = any(
-            field.field_code in answers_by_field
-            for field in model.fields_for_group(group.group_code)
-        )
-        reach_state = "reached" if base_reached or has_answer else "not_reached"
-        reason = {"source": "default"}
-
         if group.group_kind == "product_attribute_basis":
             reach_state = _basis_reach_state(group, answers_by_field)
             reason = {"source": "materialization_rule"}
+        else:
+            fields = model.fields_for_group(group.group_code)
+            base_reached = group.group_kind in {
+                "root",
+                "domain",
+                "routing_domain",
+                "product_attribute",
+            }
+            has_answer = any(field.field_code in answers_by_field for field in fields)
+            has_in_version_field = any(_field_in_version(field, attributes) for field in fields)
+            if base_reached and fields and not has_in_version_field and not has_answer:
+                reach_state = "not_reached"
+                reason = {"source": "field_version", "state": "not_in_version"}
+            else:
+                reach_state = "reached" if base_reached or has_answer else "not_reached"
+                reason = {"source": "default"}
 
         states[group.group_code] = BusinessGroupState(
             group_code=group.group_code,
@@ -434,20 +452,31 @@ def _compute_field_states(
     row: dict[str, Any],
     answers_by_field: dict[str, BusinessAnswer],
     group_states: dict[str, BusinessGroupState],
+    attributes: dict[str, Any],
 ) -> dict[str, BusinessFieldState]:
     states: dict[str, BusinessFieldState] = {}
     for field in model.fields:
         group_state = group_states[field.group_code]
         if field.field_code in answers_by_field:
             state = "answered"
+            reason = {"group_reach_state": group_state.reach_state}
+        elif not _field_in_version(field, attributes):
+            state = "not_in_version"
+            reason = {
+                "group_reach_state": group_state.reach_state,
+                "effective_from": field.effective_from,
+                "effective_to": field.effective_to,
+            }
         elif group_state.reach_state == "reached":
             state = "reached_unanswered"
+            reason = {"group_reach_state": group_state.reach_state}
         else:
             state = "not_reached"
+            reason = {"group_reach_state": group_state.reach_state}
         states[field.field_code] = BusinessFieldState(
             field_code=field.field_code,
             state=state,
-            reason={"group_reach_state": group_state.reach_state},
+            reason=reason,
         )
     return states
 
@@ -516,15 +545,43 @@ def _find_option_code(model: BusinessModel, field_code: str, normalized: str) ->
 
 
 def _option_matches(actual: str, expected: str) -> bool:
-    return actual == expected or actual.startswith(expected) or expected.startswith(actual)
+    return actual == expected
 
 
 def _parse_datetime(value: Any) -> datetime | None:
-    if value is None:
+    if value is None or value == "":
         return None
     if isinstance(value, datetime):
         return value
+    if isinstance(value, int | float) and not isinstance(value, bool):
+        return datetime(1899, 12, 30) + timedelta(days=float(value))
     try:
         return datetime.fromisoformat(str(value))
+    except ValueError:
+        return None
+
+
+def _field_in_version(field: BusinessField, attributes: dict[str, Any]) -> bool:
+    if not field.effective_from and not field.effective_to:
+        return True
+    submitted_at = _parse_datetime(attributes.get("submitted_at")) or _parse_month_start(
+        attributes.get("submitted_month")
+    )
+    if submitted_at is None:
+        return True
+    effective_from = _parse_datetime(field.effective_from)
+    effective_to = _parse_datetime(field.effective_to)
+    if effective_from and submitted_at < effective_from:
+        return False
+    if effective_to and submitted_at > effective_to:
+        return False
+    return True
+
+
+def _parse_month_start(value: Any) -> datetime | None:
+    if not value:
+        return None
+    try:
+        return datetime.fromisoformat(f"{value}-01")
     except ValueError:
         return None

@@ -290,6 +290,7 @@ groups:
         answer_type: NPS_SCORE
         column: BQ
         source_column_name: 品牌形象
+        effective_from: "2026-03-01T00:00:00"
       - field_code: brand_image_recommendation_reasons
         field_collection: recommendation_reasons
         field_role: recommendation_reason_enum_array
@@ -298,6 +299,7 @@ groups:
         column: W
         source_column_name: 您因为【品牌形象】愿意推荐的主要原因是？
         parser: { split_by: "," }
+        effective_from: "2026-01-01T00:00:00"
       - field_code: brand_image_improvement_opportunities
         field_collection: improvement_opportunities
         field_role: improvement_opportunity_enum_array
@@ -306,6 +308,7 @@ groups:
         column: X
         source_column_name: 【品牌形象】哪些方面提升后会增加您的推荐意愿？
         parser: { split_by: "," }
+        effective_from: "2026-01-01T00:00:00"
       - field_code: brand_image_feedback
         field_collection: subjective_feedbacks
         field_role: subjective_feedback_text
@@ -313,6 +316,7 @@ groups:
         answer_type: TEXT
         column: Y
         source_column_name: 品牌形象主观反馈
+        effective_from: "2026-01-01T00:00:00"
 
   - group_code: product_quality
     name: 产品质量

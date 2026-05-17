@@ -43,6 +43,8 @@ class GroupFieldConfig(BaseModel):
     source_column_name: str | None = None
     parser: dict[str, Any] = Field(default_factory=dict)
     semantic_boundary: dict[str, Any] = Field(default_factory=dict)
+    effective_from: str | None = None
+    effective_to: str | None = None
     ordinal: int | None = None
 
     model_config = ConfigDict(populate_by_name=True)

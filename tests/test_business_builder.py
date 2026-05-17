@@ -73,6 +73,49 @@ def test_business_response_parses_identity_attributes_answers_and_choices():
     )
 
 
+def test_business_response_uses_exact_option_match_for_prefix_options():
+    model, sheet = _model_and_sheet()
+    field = model.field_by_code["sales_service_improvement_opportunities"]
+    row = next(
+        item
+        for item in sheet.rows
+        if item.get(field.source_column_name)
+        and "门店位置便利性及设施、环境"
+        in str(item[field.source_column_name])
+    )
+
+    response = build_business_response(model, row, source_row_no=2)
+    answer = next(
+        item
+        for item in response.answers
+        if item.field_code == "sales_service_improvement_opportunities"
+    )
+    choice = next(
+        item
+        for item in answer.choice_items
+        if item.normalized_option_value == "门店位置便利性及设施、环境"
+    )
+
+    assert (
+        choice.option_code
+        == "sales_service_improvement_opportunities:门店位置便利性及设施_环境"
+    )
+
+
+def test_business_response_marks_pre_version_brand_fields_not_in_version():
+    model, sheet = _model_and_sheet()
+    row = next(item for item in sheet.rows if item.get("提交月份") == "2025-09")
+
+    response = build_business_response(model, row, source_row_no=2)
+
+    assert response.group_states["brand_image"].reach_state == "not_reached"
+    brand_field_states = {
+        field.field_code: response.field_states[field.field_code].state
+        for field in model.fields_for_group("brand_image")
+    }
+    assert set(brand_field_states.values()) == {"not_in_version"}
+
+
 def test_business_response_marks_product_quality_and_after_sales_states():
     model, sheet = _model_and_sheet()
     quality_row = next(
