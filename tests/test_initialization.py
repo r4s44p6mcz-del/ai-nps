@@ -42,7 +42,7 @@ def test_build_initialization_preview_counts_raw_survey_and_llm_units(tmp_path):
     assert preview["raw"]["row_count"] == 2
     assert preview["raw"]["column_count"] == 8
     assert preview["survey"]["question_node_count"] == 8
-    assert preview["survey"]["edge_count"] == 5
+    assert preview["survey"]["edge_count"] == 8
     assert preview["analysis"]["period_key"] == "2026-04"
     assert preview["analysis"]["llm_subjective_text_count"] == 1
 

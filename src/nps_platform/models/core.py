@@ -1,7 +1,8 @@
 from datetime import datetime
 from uuid import uuid4
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import text as sa_text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -37,6 +38,23 @@ class QuestionNode(Base):
     ordinal: Mapped[int] = mapped_column(Integer, nullable=False)
     confidence: Mapped[float] = mapped_column(Float, default=1.0, nullable=False)
     evidence_json: Mapped[dict] = mapped_column(JSONB, default=dict, nullable=False)
+    analysis_level: Mapped[str] = mapped_column(
+        String(64),
+        default="question",
+        server_default="question",
+        nullable=False,
+    )
+    parent_question_id: Mapped[str | None] = mapped_column(
+        ForeignKey("core.question_node.id", name="fk_question_node_parent_question_id")
+    )
+    comparable_group: Mapped[str | None] = mapped_column(String(128))
+    business_domain: Mapped[str | None] = mapped_column(String(128))
+    survey_path_json: Mapped[list] = mapped_column(
+        JSONB,
+        default=list,
+        server_default=sa_text("'[]'::jsonb"),
+        nullable=False,
+    )
 
 
 class QuestionOption(Base):
@@ -64,6 +82,27 @@ class QuestionEdge(Base):
     edge_type: Mapped[str] = mapped_column(String(64), nullable=False)
     condition_json: Mapped[dict] = mapped_column(JSONB, default=dict, nullable=False)
     confidence: Mapped[float] = mapped_column(Float, default=1.0, nullable=False)
+
+
+class SurveyQuestionLink(Base):
+    __tablename__ = "survey_question_link"
+    __table_args__ = (
+        UniqueConstraint(
+            "source_question_id",
+            "target_question_id",
+            "link_type",
+            name="uq_survey_question_link_source_target_type",
+        ),
+        Index("ix_survey_question_link_target", "target_question_id"),
+        {"schema": "core"},
+    )
+
+    id: Mapped[str] = mapped_column(UUID(as_uuid=False), primary_key=True, default=lambda: str(uuid4()))
+    source_question_id: Mapped[str] = mapped_column(ForeignKey("core.question_node.id"), nullable=False)
+    target_question_id: Mapped[str] = mapped_column(ForeignKey("core.question_node.id"), nullable=False)
+    link_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    confidence: Mapped[float] = mapped_column(Float, default=1.0, nullable=False)
+    evidence_json: Mapped[dict] = mapped_column(JSONB, default=dict, nullable=False)
 
 
 class ColumnMapping(Base):

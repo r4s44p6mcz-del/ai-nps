@@ -14,7 +14,6 @@ export function WorkbenchShell({ children }: { children: ReactNode }) {
           <a href="#survey-tree">问卷链路</a>
           <a href="#answer-bundle">答案束</a>
           <a href="#analysis-tools">分析套件</a>
-          <a href="#llm-harness">LLM Harness</a>
           <a href="#evidence-set">结果评测</a>
         </nav>
       </aside>

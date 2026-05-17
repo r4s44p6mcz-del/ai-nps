@@ -10,6 +10,7 @@ SETTINGS_ENV_VARS = (
     "DEEPSEEK_MODEL_ADV",
     "LLM_MAX_CONCURRENCY",
     "LLM_BATCH_SIZE",
+    "LLM_REQUEST_TIMEOUT_SECONDS",
 )
 
 
@@ -36,3 +37,10 @@ def test_settings_derives_default_excel_path_from_project_root(monkeypatch):
     clear_settings_env(monkeypatch)
     settings = Settings(_env_file=None)
     assert settings.nps_excel_path == settings.project_root / "NPS—VOC -4月 - PNPS.xlsx"
+
+
+def test_settings_exposes_llm_request_timeout(monkeypatch):
+    clear_settings_env(monkeypatch)
+    monkeypatch.setenv("LLM_REQUEST_TIMEOUT_SECONDS", "12.5")
+    settings = Settings(_env_file=None)
+    assert settings.llm_request_timeout_seconds == 12.5

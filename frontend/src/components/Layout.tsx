@@ -11,7 +11,6 @@ export function Layout({ children }: { children: ReactNode }) {
           <a href="#node-analysis">问题节点</a>
           <a href="#evidence-matrix">证据矩阵</a>
           <a href="#issue-card">问题卡片</a>
-          <a href="#llm-harness">LLM Harness</a>
         </nav>
       </aside>
       <main className="main">{children}</main>

@@ -53,3 +53,17 @@ The workbench displays:
 This phase proves the architecture and vertical slice. Broader monthly imports, complete model persistence, real DeepSeek execution, advanced causal models, and production permissions are implemented in follow-up plans.
 
 Generated artifacts and dependency caches are not core deliverables. Local `frontend/node_modules`, `frontend/dist`, `frontend/package-lock.json`, and temporary `/tmp/nps_*` verification directories may exist during development; dbt `target/` and `logs/` should be kept out of `dbt_nps/` by using the temporary parse paths above.
+
+## P0 redesign acceptance update
+
+The P0 redesign expands the original vertical slice from a single endurance/charging example into a month-first NPS analysis system:
+
+- Month is the primary analysis axis, sourced from Excel column `提交月份`, not from sheet name.
+- The first sheet of `npx.xlsx` imports as one multi-month source with 8601 samples, 72 questionnaire fields, and 9 detected business months from `2025-09` to `2026-05`.
+- Questionnaire context is available in multiple UI forms: original answer-like rendering, path graph, and change-history placeholder.
+- Analysis objects are level-aware: overall, board, sub-domain, question, and text-question objects are not compared across incompatible hierarchy levels.
+- Dashboard focuses on same-level board metrics, while board workbench handles drilldown from board to direct child objects.
+- Raw answer browsing is a verification surface: it reorganizes Excel facts into readable long-table records without changing the underlying data semantics.
+- Harness is treated as an analysis transparency pattern and component, not as a standalone navigation page.
+
+Fresh P0 validation is recorded in `docs/p0_redesign_validation.md`.

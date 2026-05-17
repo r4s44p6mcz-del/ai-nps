@@ -5,8 +5,6 @@ import typer
 
 from nps_platform.config import Settings
 from nps_platform.initialization import (
-    DEFAULT_ANALYSIS_SHEET,
-    DEFAULT_PERIOD_KEY,
     build_initialization_preview,
     initialize_database,
     resolve_llm_resource,
@@ -51,8 +49,9 @@ def init_data(
         "--path",
         help="Excel source path. Defaults to NPS_EXCEL_PATH from settings.",
     ),
-    period_key: str = typer.Option(DEFAULT_PERIOD_KEY, "--period-key"),
-    sheet_name: str = typer.Option(DEFAULT_ANALYSIS_SHEET, "--sheet-name"),
+    period_key: str | None = typer.Option(None, "--period-key"),
+    sheet_name: str | None = typer.Option(None, "--sheet-name"),
+    sheet_index: int = typer.Option(0, "--sheet-index"),
     preview: bool = typer.Option(False, "--preview", help="Inspect initialization plan only."),
     reset: bool = typer.Option(True, "--reset/--no-reset", help="Reset owned NPS tables first."),
 ) -> None:
@@ -63,6 +62,7 @@ def init_data(
         payload = build_initialization_preview(
             workbook,
             sheet_name=sheet_name,
+            sheet_index=sheet_index,
             period_key=period_key,
         )
     else:
@@ -71,6 +71,7 @@ def init_data(
             excel_path=excel_path,
             period_key=period_key,
             sheet_name=sheet_name,
+            sheet_index=sheet_index,
             reset=reset,
         )
     typer.echo(json.dumps(payload, ensure_ascii=False, indent=2, default=str))

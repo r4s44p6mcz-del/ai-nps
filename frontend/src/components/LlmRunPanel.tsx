@@ -10,9 +10,9 @@ export function LlmRunPanel({
   const itemCount = Array.isArray(llm?.items) ? llm.items.length : 0;
 
   return (
-    <section className="panel" id="llm-harness">
+    <section className="panel" id="model-transparency">
       <div className="panelHeader">
-        <h2>LLM Harness</h2>
+        <h2>模型运行透明度</h2>
         <span>{info?.default_provider ?? "fake"}</span>
       </div>
       <p className="leadText">{info?.llm_unit ?? "月份 × sheet/问卷版本 × 主观题 × 可选分群"}</p>

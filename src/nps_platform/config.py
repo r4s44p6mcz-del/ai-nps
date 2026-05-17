@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     deepseek_model_adv: str = ""
     llm_max_concurrency: int = 2
     llm_batch_size: int = 80
+    llm_request_timeout_seconds: float = 45
 
     @cached_property
     def project_root(self) -> Path:
