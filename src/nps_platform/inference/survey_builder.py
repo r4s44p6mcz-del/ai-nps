@@ -71,7 +71,7 @@ def build_survey_structure(sheet: SheetProfile, period_key: str) -> SurveyStruct
     ]
 
     edges: list[InferredEdge] = []
-    for source, target in zip(ENDURANCE_PATH_NAMES, ENDURANCE_PATH_NAMES[1:]):
+    for source, target in zip(ENDURANCE_PATH_NAMES, ENDURANCE_PATH_NAMES[1:], strict=False):
         if source in by_display_name and target in by_display_name:
             edges.append(
                 InferredEdge(
@@ -82,6 +82,15 @@ def build_survey_structure(sheet: SheetProfile, period_key: str) -> SurveyStruct
                     confidence=0.9,
                 )
             )
+    edges.extend(
+        edge
+        for edge in _build_hierarchy_edges(nodes)
+        if (edge.source_display_name, edge.target_display_name, edge.edge_type)
+        not in {
+            (existing.source_display_name, existing.target_display_name, existing.edge_type)
+            for existing in edges
+        }
+    )
 
     return SurveyStructure(
         period_key=period_key,
@@ -92,3 +101,30 @@ def build_survey_structure(sheet: SheetProfile, period_key: str) -> SurveyStruct
         missing_path_names=missing_path_names,
         duplicate_display_names=duplicate_display_names,
     )
+
+
+def _build_hierarchy_edges(nodes: list[QuestionProfile]) -> list[InferredEdge]:
+    by_display_name = {node.display_name: node for node in nodes}
+    edges: list[InferredEdge] = []
+    seen: set[tuple[str, str, str]] = set()
+    for node in nodes:
+        parent = node.parent_display_name
+        if not parent or parent not in by_display_name:
+            continue
+        key = (parent, node.display_name, "hierarchy_inferred")
+        if key in seen:
+            continue
+        seen.add(key)
+        edges.append(
+            InferredEdge(
+                source_display_name=parent,
+                target_display_name=node.display_name,
+                edge_type="hierarchy_inferred",
+                condition={
+                    "rule": "metadata_parent",
+                    "source": "analysis_hierarchy",
+                },
+                confidence=min(node.confidence, 0.82),
+            )
+        )
+    return edges

@@ -56,6 +56,7 @@ from nps_platform.models.core import (
     Respondent,
     Response,
     ResponseNodeState,
+    SurveyQuestionLink,
     SurveyVersion,
 )
 from nps_platform.models.raw import ExcelColumn, ExcelRow, ImportFile, ImportSheet
@@ -513,6 +514,23 @@ def _persist_survey(
                 confidence=edge.confidence,
             )
         )
+        if edge.edge_type == "hierarchy_inferred":
+            session.add(
+                SurveyQuestionLink(
+                    source_question_id=source.id,
+                    target_question_id=target.id,
+                    link_type="hierarchy_inferred",
+                    confidence=edge.confidence,
+                    evidence_json={
+                        "summary": (
+                            f"{source.display_name} 与 {target.display_name} "
+                            "的层级归属由题目文本规则推断"
+                        ),
+                        "source": "survey_builder",
+                        "condition": edge.condition,
+                    },
+                )
+            )
 
     for row_index, row in enumerate(sheet.rows):
         source_id = _source_id(row, row_index)
@@ -736,7 +754,7 @@ def _persist_semantic_graph(
         session.flush()
         path_nodes.append(node)
 
-    for source, target in zip(path_nodes, path_nodes[1:]):
+    for source, target in zip(path_nodes, path_nodes[1:], strict=False):
         session.add(
             AnalysisEdge(
                 source_node_id=source.id,
