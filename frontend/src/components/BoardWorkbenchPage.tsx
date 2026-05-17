@@ -1,19 +1,24 @@
 import { useMemo } from "react";
-import type { ColDef, ValueFormatterParams } from "ag-grid-community";
 import type {
   AnalysisObjectDetailResponse,
   AnalysisObjectSummary,
   MonthDashboardResponse,
+  RelatedAnalysisObjectsResponse,
   SemanticRunRequest,
 } from "../types/workbench";
 import { AnalysisObjectDetailPanel } from "./AnalysisObjectDetailPanel";
+import { DrilldownOrRelatedPanel } from "./analysis/DrilldownOrRelatedPanel";
+import { ObjectContextBar } from "./analysis/ObjectContextBar";
 import { UniversalChart } from "./charts/UniversalChart";
-import { AnalyticsGrid } from "./grid/AnalyticsGrid";
 
 type BoardWorkbenchPageProps = {
+  month: string;
   selectedBoard: AnalysisObjectSummary | null;
   objects: AnalysisObjectSummary[];
   dashboard: MonthDashboardResponse | null;
+  related: RelatedAnalysisObjectsResponse | null;
+  relatedLoading: boolean;
+  relatedError: string | null;
   detail: AnalysisObjectDetailResponse | null;
   detailLoading: boolean;
   detailError: string | null;
@@ -21,15 +26,21 @@ type BoardWorkbenchPageProps = {
   semanticRunError: string | null;
   semanticRunRequest: SemanticRunRequest;
   onSelectObject: (object: AnalysisObjectSummary) => void;
+  onSelectBoard: (object: AnalysisObjectSummary) => void;
+  onOpenRawData: () => void;
   onOpenHarness: () => void;
   onSemanticRunRequestChange: (patch: Partial<SemanticRunRequest>) => void;
   onRunSemantic: () => void;
 };
 
 export function BoardWorkbenchPage({
+  month,
   selectedBoard,
   objects,
   dashboard,
+  related,
+  relatedLoading,
+  relatedError,
   detail,
   detailLoading,
   detailError,
@@ -37,6 +48,8 @@ export function BoardWorkbenchPage({
   semanticRunError,
   semanticRunRequest,
   onSelectObject,
+  onSelectBoard,
+  onOpenRawData,
   onOpenHarness,
   onSemanticRunRequestChange,
   onRunSemantic,
@@ -46,48 +59,21 @@ export function BoardWorkbenchPage({
     [objects],
   );
 
-  const drilldownRows = useMemo(() => {
-    if (!selectedBoard) return boardObjects;
-
-    const directChildren = objects.filter(
-      (item) =>
-        item.object_id !== selectedBoard.object_id &&
-        item.parent_object_id === selectedBoard.object_id,
-    );
-
-    return directChildren;
-  }, [boardObjects, objects, selectedBoard]);
-
-  const columns = useMemo<ColDef<AnalysisObjectSummary>[]>(
-    () => [
-      {
-        field: "display_name",
-        headerName: "分析对象",
-        pinned: "left",
-        minWidth: 220,
-        flex: 1.5,
-        tooltipField: "display_name",
-      },
-      { field: "analysis_level", headerName: "层级", width: 118 },
-      {
-        field: "answered_count",
-        headerName: "作答",
-        width: 96,
-        type: "rightAligned",
-        valueFormatter: integerFormatter,
-      },
-      {
-        field: "reached_count",
-        headerName: "触达",
-        width: 96,
-        type: "rightAligned",
-        valueFormatter: integerFormatter,
-      },
-      { field: "business_domain", headerName: "业务域", minWidth: 130, flex: 1 },
-      { field: "comparable_group", headerName: "可比较分组", minWidth: 150, flex: 1 },
-    ],
-    [],
+  const localDirectChildren = useMemo(
+    () =>
+      selectedBoard
+        ? objects.filter(
+            (item) =>
+              item.object_id !== selectedBoard.object_id &&
+              item.parent_object_id === selectedBoard.object_id,
+          )
+        : boardObjects,
+    [boardObjects, objects, selectedBoard],
   );
+
+  const directChildren = related?.direct_children ?? localDirectChildren;
+  const relatedRows = related?.related_objects ?? [];
+  const structureGaps = related?.structure_gaps ?? [];
 
   const boardChartBuckets = useMemo(
     () => (dashboard?.board_metrics ?? []).map((item) => ({ label: item.display_name })),
@@ -115,48 +101,38 @@ export function BoardWorkbenchPage({
         <div className="context-pills" aria-label="当前板块上下文">
           <span>{selectedBoard ? selectedBoard.analysis_level : "board"}</span>
           <span>{selectedBoard?.business_domain ?? "全部业务域"}</span>
-          <span>{formatInteger(drilldownRows.length)} 个对象</span>
+          <span>{formatInteger(directChildren.length + relatedRows.length)} 个对象</span>
         </div>
       </section>
 
-      {selectedBoard ? (
-        <section className="board-context" aria-label="已选板块">
-          <div>
-            <span>当前板块</span>
-            <strong>{selectedBoard.display_name}</strong>
-          </div>
-          <div>
-            <span>可比较分组</span>
-            <strong>{selectedBoard.comparable_group || "-"}</strong>
-          </div>
-          <div>
-            <span>触达 / 作答</span>
-            <strong>
-              {formatInteger(selectedBoard.reached_count)} / {formatInteger(selectedBoard.answered_count)}
-            </strong>
-          </div>
-        </section>
-      ) : null}
+      <ObjectContextBar
+        month={month}
+        selectedObject={selectedBoard}
+        boards={boardObjects}
+        directCount={directChildren.length}
+        relatedCount={relatedRows.length}
+        gaps={structureGaps}
+        onSelectBoard={onSelectBoard}
+      />
 
       <section className="analysis-stack" aria-label="板块分析主线">
         <div className="panel">
           <div className="panel-head">
             <div>
               <p className="eyebrow">Hierarchy Drilldown</p>
-              <h2>{selectedBoard ? "下级分析对象" : "板块级对象"}</h2>
+              <h2>{selectedBoard ? "下钻与同域关联" : "板块级对象"}</h2>
             </div>
-            <span>{selectedBoard ? "仅展示直属子对象" : "选择一个板块进入下钻"}</span>
+            <span>{selectedBoard ? "直属优先，关联兜底" : "选择一个板块进入下钻"}</span>
           </div>
-          {drilldownRows.length ? (
-            <AnalyticsGrid
-              rows={drilldownRows}
-              columns={columns}
-              height={560}
-              onRowClick={onSelectObject}
-            />
-          ) : (
-            <EmptyState title="暂无直属下钻对象" text="该板块当前没有可安全比较的直属子对象。" />
-          )}
+          <DrilldownOrRelatedPanel
+            directChildren={directChildren}
+            relatedObjects={relatedRows}
+            structureGaps={structureGaps}
+            loading={relatedLoading}
+            error={relatedError}
+            onSelectObject={selectedBoard ? onSelectObject : onSelectBoard}
+            onOpenRawData={onOpenRawData}
+          />
         </div>
 
         <AnalysisObjectDetailPanel
@@ -216,8 +192,4 @@ function toPercentPoint(value: unknown) {
 function formatInteger(value: unknown) {
   const numberValue = asNumberOrNull(value);
   return numberValue === null ? "-" : new Intl.NumberFormat("zh-CN").format(numberValue);
-}
-
-function integerFormatter(params: ValueFormatterParams<AnalysisObjectSummary, number | null>) {
-  return formatInteger(params.value);
 }

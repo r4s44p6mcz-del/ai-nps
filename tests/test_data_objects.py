@@ -45,3 +45,14 @@ def test_quality_structure_gaps_rows_use_gap_schema():
 
     assert all("gap_type" in row for row in page.rows)
     assert all("suggested_action" in row for row in page.rows)
+
+
+def test_fact_answer_long_total_counts_expanded_rows_not_samples_or_page_rows():
+    service = DataObjectService(Settings().database_url)
+    period_key = _analysis_period()
+
+    sample_page = service.raw_answers.list_answers(period_key, limit=1, offset=0)
+    fact_page = service.list_rows(period_key, "fact_answer_long", limit=10, offset=0)
+
+    assert fact_page.total > sample_page.total
+    assert fact_page.total >= len(fact_page.rows)

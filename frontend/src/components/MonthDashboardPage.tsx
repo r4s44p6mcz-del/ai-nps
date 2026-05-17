@@ -1,12 +1,10 @@
 import { useMemo } from "react";
-import type { ColDef, ValueFormatterParams } from "ag-grid-community";
 import type {
   AnalysisObjectSummary,
   MonthDashboardResponse,
   MonthSummary,
 } from "../types/workbench";
-import { UniversalChart } from "./charts/UniversalChart";
-import { AnalyticsGrid } from "./grid/AnalyticsGrid";
+import { BoardObjectMatrix } from "./analysis/BoardObjectMatrix";
 
 type MonthDashboardPageProps = {
   months: MonthSummary[];
@@ -17,12 +15,6 @@ type MonthDashboardPageProps = {
   onSelectBoard: (object: AnalysisObjectSummary) => void;
 };
 
-type BoardGridRow = AnalysisObjectSummary & {
-  metricNpsLike: number | null;
-  metricMean: number | null;
-  metricSample: number | null;
-};
-
 export function MonthDashboardPage({
   months,
   selectedMonth,
@@ -31,91 +23,14 @@ export function MonthDashboardPage({
   onMonthChange,
   onSelectBoard,
 }: MonthDashboardPageProps) {
-  const boardMetricById = useMemo(
-    () => new Map((dashboard?.board_metrics ?? []).map((item) => [item.object_id, item])),
-    [dashboard?.board_metrics],
-  );
-
-  const boardRows = useMemo<BoardGridRow[]>(
-    () =>
-      objects
-        .filter((item) => item.analysis_level === "board")
-        .map((item) => {
-          const metric = boardMetricById.get(item.object_id)?.metric;
-          return {
-            ...item,
-            metricNpsLike: asNumberOrNull(metric?.nps_like),
-            metricMean: asNumberOrNull(metric?.mean),
-            metricSample: asNumberOrNull(metric?.n),
-          };
-        }),
-    [boardMetricById, objects],
-  );
-
-  const chartBuckets = useMemo(
-    () => (dashboard?.board_metrics ?? []).map((item) => ({ label: item.display_name })),
-    [dashboard?.board_metrics],
-  );
-
-  const chartSeries = useMemo(
-    () => [
-      {
-        name: "NPS 化指标",
-        data: (dashboard?.board_metrics ?? []).map((item) => toPercentPoint(item.metric.nps_like)),
-        color: "#B4D719",
-      },
-    ],
-    [dashboard?.board_metrics],
-  );
-
-  const columns = useMemo<ColDef<BoardGridRow>[]>(
-    () => [
-      {
-        field: "display_name",
-        headerName: "板块",
-        pinned: "left",
-        minWidth: 180,
-        flex: 1.4,
-        tooltipField: "display_name",
-      },
-      {
-        field: "metricNpsLike",
-        headerName: "NPS 化",
-        width: 112,
-        type: "rightAligned",
-        valueFormatter: percentPointFormatter,
-      },
-      {
-        field: "metricMean",
-        headerName: "均值",
-        width: 96,
-        type: "rightAligned",
-        valueFormatter: fixedOneFormatter,
-      },
-      {
-        field: "metricSample",
-        headerName: "样本",
-        width: 96,
-        type: "rightAligned",
-        valueFormatter: integerFormatter,
-      },
-      {
-        field: "answered_count",
-        headerName: "作答",
-        width: 96,
-        type: "rightAligned",
-        valueFormatter: integerFormatter,
-      },
-      { field: "business_domain", headerName: "业务域", minWidth: 130, flex: 1 },
-      { field: "comparable_group", headerName: "可比较分组", minWidth: 150, flex: 1 },
-    ],
-    [],
+  const boardRows = useMemo(
+    () => objects.filter((item) => item.analysis_level === "board"),
+    [objects],
   );
 
   const overall = dashboard?.overall?.metric;
   const selectedMonthSummary = months.find((month) => month.period_key === selectedMonth);
   const warnings = dashboard?.data_quality_warnings ?? selectedMonthSummary?.data_quality_warnings ?? [];
-  const hasBoardMetrics = Boolean(dashboard?.board_metrics.length);
 
   return (
     <main className="page-shell">
@@ -177,27 +92,17 @@ export function MonthDashboardPage({
           <div className="panel-head">
             <div>
               <p className="eyebrow">Same Level</p>
-              <h2>板块 NPS 化指标</h2>
+              <h2>同级板块对象矩阵</h2>
             </div>
-            <span>{formatInteger(dashboard?.board_metrics.length)} 个指标</span>
-          </div>
-          {hasBoardMetrics ? (
-            <UniversalChart buckets={chartBuckets} series={chartSeries} height={380} />
-          ) : (
-            <EmptyState title="暂无板块指标" text="当前月份还没有可比较的板块级指标。" />
-          )}
-        </div>
-
-        <div className="panel">
-          <div className="panel-head">
-            <div>
-              <p className="eyebrow">Board Objects</p>
-              <h2>板块对象</h2>
-            </div>
-            <span>点击行进入分析</span>
+            <span>同层比较，不混用层级</span>
           </div>
           {boardRows.length ? (
-            <AnalyticsGrid rows={boardRows} columns={columns} height={460} onRowClick={onSelectBoard} />
+            <BoardObjectMatrix
+              boards={boardRows}
+              metrics={dashboard?.board_metrics ?? []}
+              objects={objects}
+              onSelectBoard={onSelectBoard}
+            />
           ) : (
             <EmptyState title="暂无板块对象" text="当前月份未返回 analysis_level 为 board 的分析对象。" />
           )}
@@ -220,11 +125,6 @@ function asNumberOrNull(value: unknown) {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
-function toPercentPoint(value: unknown) {
-  const numberValue = asNumberOrNull(value);
-  return numberValue === null ? null : Math.round(numberValue * 100);
-}
-
 function formatPercentPoint(value: unknown) {
   const numberValue = asNumberOrNull(value);
   return numberValue === null ? "-" : String(Math.round(numberValue * 100));
@@ -233,16 +133,4 @@ function formatPercentPoint(value: unknown) {
 function formatInteger(value: unknown) {
   const numberValue = asNumberOrNull(value);
   return numberValue === null ? "-" : new Intl.NumberFormat("zh-CN").format(numberValue);
-}
-
-function percentPointFormatter(params: ValueFormatterParams<BoardGridRow, number | null>) {
-  return params.value === null || params.value === undefined ? "-" : formatPercentPoint(params.value);
-}
-
-function fixedOneFormatter(params: ValueFormatterParams<BoardGridRow, number | null>) {
-  return params.value === null || params.value === undefined ? "-" : params.value.toFixed(1);
-}
-
-function integerFormatter(params: ValueFormatterParams<BoardGridRow, number | null>) {
-  return formatInteger(params.value);
 }

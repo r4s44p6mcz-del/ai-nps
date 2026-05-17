@@ -2,11 +2,15 @@ import { useEffect, useMemo, useState } from "react";
 import {
   fetchAnalysisObjectDetail,
   fetchAnalysisObjects,
+  fetchDataObjectDetail,
+  fetchDataObjectRows,
+  fetchDataObjects,
   fetchLlmHarnessTrace,
   fetchMonthDashboard,
   fetchMonths,
-  fetchRawAnswers,
+  fetchRelatedAnalysisObjects,
   fetchSurveyContext,
+  previewSqlCopilot,
   runAnalysisObjectSemantic,
 } from "./api";
 import { BoardWorkbenchPage } from "./components/BoardWorkbenchPage";
@@ -18,18 +22,23 @@ import { Tabs } from "./components/ui/Tabs";
 import type {
   AnalysisObjectDetailResponse,
   AnalysisObjectSummary,
+  DataObjectDetail,
+  DataObjectRowsPage,
+  DataObjectSummary,
   HarnessTraceDetail,
   MonthDashboardResponse,
   MonthSummary,
-  RawAnswerPage,
+  RelatedAnalysisObjectsResponse,
   SemanticRunRequest,
+  SqlCopilotResponse,
   SurveyContextResponse,
 } from "./types/workbench";
 import "./styles.css";
 
 type AppTab = "dashboard" | "workbench" | "raw";
 
-const RAW_SAMPLE_LIMIT = 25;
+const DATA_OBJECT_ROW_LIMIT = 100;
+const DEFAULT_DATA_OBJECT_KEY = "quality_structure_gaps";
 
 export default function App() {
   const [months, setMonths] = useState<MonthSummary[]>([]);
@@ -37,8 +46,19 @@ export default function App() {
   const [dashboard, setDashboard] = useState<MonthDashboardResponse | null>(null);
   const [objects, setObjects] = useState<AnalysisObjectSummary[]>([]);
   const [surveyContext, setSurveyContext] = useState<SurveyContextResponse | null>(null);
-  const [rawAnswers, setRawAnswers] = useState<RawAnswerPage | null>(null);
+  const [dataObjects, setDataObjects] = useState<DataObjectSummary[]>([]);
+  const [selectedDataObjectKey, setSelectedDataObjectKey] = useState(DEFAULT_DATA_OBJECT_KEY);
+  const [dataObjectDetail, setDataObjectDetail] = useState<DataObjectDetail | null>(null);
+  const [dataObjectRows, setDataObjectRows] = useState<DataObjectRowsPage | null>(null);
+  const [dataObjectLoading, setDataObjectLoading] = useState(false);
+  const [dataObjectError, setDataObjectError] = useState<string | null>(null);
+  const [sqlCopilotResult, setSqlCopilotResult] = useState<SqlCopilotResponse | null>(null);
+  const [sqlCopilotLoading, setSqlCopilotLoading] = useState(false);
+  const [sqlCopilotError, setSqlCopilotError] = useState<string | null>(null);
   const [selectedBoardId, setSelectedBoardId] = useState<string | null>(null);
+  const [relatedObjects, setRelatedObjects] = useState<RelatedAnalysisObjectsResponse | null>(null);
+  const [relatedObjectsLoading, setRelatedObjectsLoading] = useState(false);
+  const [relatedObjectsError, setRelatedObjectsError] = useState<string | null>(null);
   const [selectedDetailObjectId, setSelectedDetailObjectId] = useState<string | null>(null);
   const [analysisDetail, setAnalysisDetail] = useState<AnalysisObjectDetailResponse | null>(null);
   const [analysisDetailLoading, setAnalysisDetailLoading] = useState(false);
@@ -89,8 +109,11 @@ export default function App() {
       setDashboard(null);
       setObjects([]);
       setSurveyContext(null);
-      setRawAnswers(null);
+      setDataObjects([]);
+      setDataObjectDetail(null);
+      setDataObjectRows(null);
       setSelectedBoardId(null);
+      setRelatedObjects(null);
       setSelectedDetailObjectId(null);
       setAnalysisDetail(null);
       return;
@@ -100,9 +123,15 @@ export default function App() {
     setLoading(true);
     setError(null);
     setSelectedBoardId(null);
+    setRelatedObjects(null);
+    setRelatedObjectsError(null);
     setSelectedDetailObjectId(null);
     setDashboard(null);
     setObjects([]);
+    setDataObjectDetail(null);
+    setDataObjectRows(null);
+    setSqlCopilotResult(null);
+    setSqlCopilotError(null);
     setAnalysisDetail(null);
     setAnalysisDetailError(null);
     setHarnessTrace(null);
@@ -132,6 +161,37 @@ export default function App() {
       ignore = true;
     };
   }, [selectedMonth]);
+
+  useEffect(() => {
+    if (!selectedMonth || !selectedBoardId) {
+      setRelatedObjects(null);
+      setRelatedObjectsLoading(false);
+      setRelatedObjectsError(null);
+      return;
+    }
+
+    let ignore = false;
+    setRelatedObjectsLoading(true);
+    setRelatedObjectsError(null);
+    setRelatedObjects(null);
+
+    fetchRelatedAnalysisObjects(selectedMonth, selectedBoardId)
+      .then((payload) => {
+        if (!ignore) setRelatedObjects(payload);
+      })
+      .catch((requestError: unknown) => {
+        if (!ignore) {
+          setRelatedObjectsError(getErrorMessage(requestError, "结构关系加载失败"));
+        }
+      })
+      .finally(() => {
+        if (!ignore) setRelatedObjectsLoading(false);
+      });
+
+    return () => {
+      ignore = true;
+    };
+  }, [selectedMonth, selectedBoardId]);
 
   useEffect(() => {
     if (!selectedMonth || !selectedDetailObjectId) {
@@ -169,7 +229,7 @@ export default function App() {
   useEffect(() => {
     if (!selectedMonth) {
       setSurveyContext(null);
-      setRawAnswers(null);
+      setDataObjects([]);
       setAuxError(null);
       return;
     }
@@ -178,27 +238,30 @@ export default function App() {
     setAuxLoading(true);
     setAuxError(null);
     setSurveyContext(null);
-    setRawAnswers(null);
+    setDataObjects([]);
 
     Promise.allSettled([
       fetchSurveyContext(selectedMonth),
-      fetchRawAnswers(selectedMonth, { limit: RAW_SAMPLE_LIMIT, offset: 0 }),
+      fetchDataObjects(selectedMonth),
     ])
-      .then(([surveyResult, rawResult]) => {
+      .then(([surveyResult, objectResult]) => {
         if (ignore) return;
 
         if (surveyResult.status === "fulfilled") {
           setSurveyContext(surveyResult.value);
         }
-        if (rawResult.status === "fulfilled") {
-          setRawAnswers(rawResult.value);
+        if (objectResult.status === "fulfilled") {
+          setDataObjects(objectResult.value);
+          if (!objectResult.value.some((item) => item.key === selectedDataObjectKey)) {
+            setSelectedDataObjectKey(objectResult.value[0]?.key ?? DEFAULT_DATA_OBJECT_KEY);
+          }
         }
 
-        const failures = [surveyResult, rawResult].filter(
+        const failures = [surveyResult, objectResult].filter(
           (result) => result.status === "rejected",
         );
         if (failures.length) {
-          setAuxError("问卷上下文或原始答案加载失败，主驾驶舱仍可继续使用。");
+          setAuxError("问卷上下文或数据对象目录加载失败，主驾驶舱仍可继续使用。");
         }
       })
       .finally(() => {
@@ -208,7 +271,47 @@ export default function App() {
     return () => {
       ignore = true;
     };
-  }, [selectedMonth]);
+  }, [selectedMonth, selectedDataObjectKey]);
+
+  useEffect(() => {
+    if (!selectedMonth || !selectedDataObjectKey) {
+      setDataObjectDetail(null);
+      setDataObjectRows(null);
+      setDataObjectError(null);
+      return;
+    }
+
+    let ignore = false;
+    setDataObjectLoading(true);
+    setDataObjectError(null);
+    setDataObjectDetail(null);
+    setDataObjectRows(null);
+
+    Promise.all([
+      fetchDataObjectDetail(selectedMonth, selectedDataObjectKey),
+      fetchDataObjectRows(selectedMonth, selectedDataObjectKey, {
+        limit: DATA_OBJECT_ROW_LIMIT,
+        offset: 0,
+      }),
+    ])
+      .then(([detail, rows]) => {
+        if (ignore) return;
+        setDataObjectDetail(detail);
+        setDataObjectRows(rows);
+      })
+      .catch((requestError: unknown) => {
+        if (!ignore) {
+          setDataObjectError(getErrorMessage(requestError, "数据对象加载失败"));
+        }
+      })
+      .finally(() => {
+        if (!ignore) setDataObjectLoading(false);
+      });
+
+    return () => {
+      ignore = true;
+    };
+  }, [selectedMonth, selectedDataObjectKey]);
 
   const selectedBoard = useMemo(
     () =>
@@ -220,6 +323,7 @@ export default function App() {
 
   function handleSelectBoard(board: AnalysisObjectSummary) {
     setSelectedBoardId(board.object_id);
+    setRelatedObjects(null);
     setSelectedDetailObjectId(null);
     setAnalysisDetail(null);
     setTab("workbench");
@@ -228,6 +332,7 @@ export default function App() {
   function handleSelectObject(object: AnalysisObjectSummary) {
     if (object.analysis_level === "board") {
       setSelectedBoardId(object.object_id);
+      setRelatedObjects(null);
       setSelectedDetailObjectId(null);
       setAnalysisDetail(null);
       return;
@@ -297,6 +402,28 @@ export default function App() {
       .finally(() => setSemanticRunning(false));
   }
 
+  function handleSelectDataObject(key: string) {
+    setSelectedDataObjectKey(key);
+    setSqlCopilotResult(null);
+    setSqlCopilotError(null);
+  }
+
+  function handlePreviewSql(prompt: string, scenarioKey?: string) {
+    if (!selectedMonth || !selectedDataObjectKey) return;
+    setSqlCopilotLoading(true);
+    setSqlCopilotError(null);
+    previewSqlCopilot(selectedMonth, {
+      object_key: selectedDataObjectKey,
+      user_prompt: prompt,
+      scenario_key: scenarioKey ?? null,
+    })
+      .then(setSqlCopilotResult)
+      .catch((requestError: unknown) => {
+        setSqlCopilotError(getErrorMessage(requestError, "SQL 预览生成失败"));
+      })
+      .finally(() => setSqlCopilotLoading(false));
+  }
+
   return (
     <div className="app-shell">
       <header className="app-header">
@@ -348,19 +475,41 @@ export default function App() {
           objects={objects}
           dashboard={dashboard}
           detail={analysisDetail}
+          month={selectedMonth}
+          related={relatedObjects}
+          relatedLoading={relatedObjectsLoading}
+          relatedError={relatedObjectsError}
           detailLoading={analysisDetailLoading}
           detailError={analysisDetailError}
           semanticRunning={semanticRunning}
           semanticRunError={semanticRunError}
           semanticRunRequest={semanticRunRequest}
           onSelectObject={handleSelectObject}
+          onSelectBoard={handleSelectBoard}
+          onOpenRawData={() => setTab("raw")}
           onOpenHarness={handleOpenDetailHarness}
           onSemanticRunRequestChange={handleSemanticRunRequestChange}
           onRunSemantic={handleRunSemantic}
         />
       ) : null}
 
-      {tab === "raw" ? <RawDataBrowserPage month={selectedMonth} page={rawAnswers} /> : null}
+      {tab === "raw" ? (
+        <RawDataBrowserPage
+          month={selectedMonth}
+          objects={dataObjects}
+          selectedObjectKey={selectedDataObjectKey}
+          detail={dataObjectDetail}
+          rowsPage={dataObjectRows}
+          detailLoading={dataObjectLoading}
+          rowsLoading={dataObjectLoading}
+          error={dataObjectError}
+          sqlResult={sqlCopilotResult}
+          sqlLoading={sqlCopilotLoading}
+          sqlError={sqlCopilotError}
+          onSelectObject={handleSelectDataObject}
+          onPreviewSql={handlePreviewSql}
+        />
+      ) : null}
 
       <SurveyContextDrawer
         open={surveyDrawerOpen}

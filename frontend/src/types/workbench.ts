@@ -167,6 +167,28 @@ export type AnalysisObjectDetailResponse = {
   harness: HarnessLink;
 };
 
+export type StructureGap = {
+  gap_key: string;
+  period_key: string;
+  question_id?: string | null;
+  display_name: string;
+  analysis_level?: string | null;
+  business_domain?: string | null;
+  gap_type: string;
+  severity: string;
+  summary: string;
+  suggested_action: string;
+  evidence: Record<string, unknown>;
+};
+
+export type RelatedAnalysisObjectsResponse = {
+  period_key: string;
+  selected_object_id: string;
+  direct_children: AnalysisObjectSummary[];
+  related_objects: AnalysisObjectSummary[];
+  structure_gaps: StructureGap[];
+};
+
 export type MetricSnapshot = {
   object_id: string;
   display_name: string;
@@ -246,6 +268,62 @@ export type RawAnswerPage = {
     excel_row_index?: number | null;
     excel_column_name?: string | null;
   }>;
+};
+
+export type DataObjectField = {
+  name: string;
+  type: string;
+  description: string;
+  source: string;
+  nullable: boolean;
+};
+
+export type DataObjectSummary = {
+  key: string;
+  title: string;
+  schema_group: string;
+  mission: string;
+  grain: string;
+  default_sort: string[];
+};
+
+export type DataObjectDetail = DataObjectSummary & {
+  logic: string;
+  source_tables: string[];
+  fields: DataObjectField[];
+  warnings: string[];
+  sample_prompts: string[];
+};
+
+export type DataObjectRowsPage = {
+  period_key: string;
+  object_key: string;
+  total: number;
+  limit: number;
+  offset: number;
+  rows: Array<Record<string, unknown>>;
+};
+
+export type SqlCopilotRequest = {
+  object_key: string;
+  user_prompt: string;
+  scenario_key?: string | null;
+};
+
+export type SqlCopilotResponse = {
+  period_key: string;
+  object_key: string;
+  scenario_key?: string | null;
+  generated_sql: string;
+  explanation: string;
+  used_objects: string[];
+  filters: string[];
+  warnings: string[];
+  safety: {
+    allowed: boolean;
+    reasons: string[];
+    normalized_sql: string;
+  };
 };
 
 export type HarnessTraceDetail = {

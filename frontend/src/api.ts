@@ -2,6 +2,9 @@ import type {
   AnalysisObjectDetailResponse,
   AnalysisObjectSummary,
   AnswerBundleResponse,
+  DataObjectDetail,
+  DataObjectRowsPage,
+  DataObjectSummary,
   EvidenceSetResponse,
   HarnessTraceDetail,
   MonthDashboardResponse,
@@ -9,9 +12,12 @@ import type {
   ModuleSummary,
   QuestionSummary,
   RawAnswerPage,
+  RelatedAnalysisObjectsResponse,
   ScopeSummary,
   SemanticRunRequest,
   SemanticRunResponse,
+  SqlCopilotRequest,
+  SqlCopilotResponse,
   SurveyContextResponse,
   SurveyTreeResponse,
 } from "./types/workbench";
@@ -119,6 +125,13 @@ export function fetchAnalysisObjects(periodKey: string) {
   );
 }
 
+export function fetchRelatedAnalysisObjects(periodKey: string, objectId: string) {
+  return fetchJson<RelatedAnalysisObjectsResponse>(
+    `/api/months/${encodeURIComponent(periodKey)}/analysis-objects/${encodeURIComponent(objectId)}/related`,
+    "Failed to fetch related analysis objects",
+  );
+}
+
 export function fetchAnalysisObjectDetail(periodKey: string, objectId: string) {
   return fetchJson<AnalysisObjectDetailResponse>(
     `/api/months/${encodeURIComponent(periodKey)}/analysis-objects/${encodeURIComponent(objectId)}/detail`,
@@ -166,6 +179,51 @@ export function fetchRawAnswers(
     `/api/months/${encodeURIComponent(periodKey)}/raw-answers${suffix}`,
     "Failed to fetch raw answers",
   );
+}
+
+export function fetchDataObjects(periodKey: string) {
+  return fetchJson<DataObjectSummary[]>(
+    `/api/months/${encodeURIComponent(periodKey)}/data-objects`,
+    "Failed to fetch data objects",
+  );
+}
+
+export function fetchDataObjectDetail(periodKey: string, objectKey: string) {
+  return fetchJson<DataObjectDetail>(
+    `/api/months/${encodeURIComponent(periodKey)}/data-objects/${encodeURIComponent(objectKey)}`,
+    "Failed to fetch data object detail",
+  );
+}
+
+export function fetchDataObjectRows(
+  periodKey: string,
+  objectKey: string,
+  params?: { limit?: number; offset?: number },
+) {
+  const search = new URLSearchParams();
+  if (params?.limit) search.set("limit", String(params.limit));
+  if (params?.offset) search.set("offset", String(params.offset));
+  const suffix = search.toString() ? `?${search.toString()}` : "";
+  return fetchJson<DataObjectRowsPage>(
+    `/api/months/${encodeURIComponent(periodKey)}/data-objects/${encodeURIComponent(objectKey)}/rows${suffix}`,
+    "Failed to fetch data object rows",
+  );
+}
+
+export async function previewSqlCopilot(periodKey: string, payload: SqlCopilotRequest) {
+  const response = await fetch(
+    `${API_BASE}/api/months/${encodeURIComponent(periodKey)}/sql-copilot/preview`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    },
+  );
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(detail || "Failed to preview SQL");
+  }
+  return response.json() as Promise<SqlCopilotResponse>;
 }
 
 export function fetchScopeSummary(scopeId: string) {
