@@ -153,6 +153,25 @@ def test_data_object_catalog_and_rows_api():
     assert rows.json()["rows"]
 
 
+def test_sql_copilot_preview_api_returns_safe_sql():
+    client = TestClient(create_app())
+    period_key = client.get("/api/months").json()[0]["period_key"]
+
+    response = client.post(
+        f"/api/months/{period_key}/sql-copilot/preview",
+        json={
+            "object_key": "quality_structure_gaps",
+            "scenario_key": "structure_gaps",
+            "user_prompt": "找出当前月份问卷结构缺口",
+        },
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["safety"]["allowed"] is True
+    assert period_key in payload["generated_sql"]
+
+
 def test_analysis_object_semantic_run_api_creates_fake_task_and_harness_trace():
     client = TestClient(create_app())
     period_key = client.get("/api/months").json()[0]["period_key"]

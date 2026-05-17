@@ -22,6 +22,8 @@ from nps_platform.schemas.workbench import (
     ScopeSummary,
     SemanticRunRequest,
     SemanticRunResponse,
+    SqlCopilotRequest,
+    SqlCopilotResponse,
     StructureGap,
     SurveyContextResponse,
     SurveyTreeResponse,
@@ -33,6 +35,7 @@ from nps_platform.services.model_runs import ModelRunService
 from nps_platform.services.months import MonthService
 from nps_platform.services.raw_answers import RawAnswerService
 from nps_platform.services.semantic_runs import SemanticRunService, SemanticRunValidationError
+from nps_platform.services.sql_copilot import SqlCopilotService
 from nps_platform.services.structure_gaps import StructureGapService
 from nps_platform.services.survey_context import SurveyContextService
 from nps_platform.services.workbench import WorkbenchService
@@ -78,6 +81,10 @@ def structure_gap_service() -> StructureGapService:
 
 def data_object_service() -> DataObjectService:
     return DataObjectService(Settings().database_url)
+
+
+def sql_copilot_service() -> SqlCopilotService:
+    return SqlCopilotService(Settings().database_url)
 
 
 def not_found(exc: ValueError) -> HTTPException:
@@ -156,6 +163,25 @@ def list_data_object_rows(
             object_key,
             limit=limit,
             offset=offset,
+        )
+    except ValueError as exc:
+        raise not_found(exc) from exc
+
+
+@router.post(
+    "/months/{period_key}/sql-copilot/preview",
+    response_model=SqlCopilotResponse,
+)
+def preview_sql_copilot(
+    period_key: str,
+    request: SqlCopilotRequest,
+) -> SqlCopilotResponse:
+    try:
+        return sql_copilot_service().preview(
+            period_key=period_key,
+            object_key=request.object_key,
+            user_prompt=request.user_prompt,
+            scenario_key=request.scenario_key,
         )
     except ValueError as exc:
         raise not_found(exc) from exc

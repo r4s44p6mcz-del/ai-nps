@@ -361,3 +361,27 @@ class DataObjectRowsPage(BaseModel):
     limit: int
     offset: int
     rows: list[dict[str, Any]]
+
+
+class SqlCopilotRequest(BaseModel):
+    object_key: str
+    user_prompt: str
+    scenario_key: str | None = None
+
+
+class SqlSafetyCheck(BaseModel):
+    allowed: bool
+    reasons: list[str]
+    normalized_sql: str
+
+
+class SqlCopilotResponse(BaseModel):
+    period_key: str
+    object_key: str
+    scenario_key: str | None
+    generated_sql: str
+    explanation: str
+    used_objects: list[str]
+    filters: list[str]
+    warnings: list[str]
+    safety: SqlSafetyCheck
