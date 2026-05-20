@@ -1,0 +1,42 @@
+{
+  "prompts": [
+    {
+      "prompt_key": "subjective_semantic",
+      "version": "v1",
+      "path": "subjective_semantic_v1.md",
+      "output_schema_json": {
+        "top_level": "items",
+        "required_fields": [
+          "text",
+          "theme",
+          "subtheme",
+          "affected_object",
+          "journey_stage",
+          "sentiment",
+          "severity",
+          "user_need",
+          "evidence_span",
+          "suggested_action_seed",
+          "confidence",
+          "taxonomy_status"
+        ]
+      }
+    },
+    {
+      "prompt_key": "nps_insight",
+      "version": "v1",
+      "path": "nps_insight_v1.md",
+      "output_schema_json": {
+        "top_level": "nps_insight",
+        "required_fields": [
+          "summary",
+          "trend_signals",
+          "distribution_signals",
+          "child_group_changes",
+          "data_warnings",
+          "limitations"
+        ]
+      }
+    }
+  ]
+}

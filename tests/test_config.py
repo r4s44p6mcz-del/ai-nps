@@ -33,6 +33,12 @@ def test_settings_has_project_root(monkeypatch):
     assert settings.project_root.name == "nps"
 
 
+def test_settings_default_database_url_matches_local_compose(monkeypatch):
+    clear_settings_env(monkeypatch)
+    settings = Settings(_env_file=None)
+    assert settings.database_url == "postgresql+psycopg://ua:ua@localhost:5433/nps"
+
+
 def test_settings_derives_default_excel_path_from_project_root(monkeypatch):
     clear_settings_env(monkeypatch)
     settings = Settings(_env_file=None)

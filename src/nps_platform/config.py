@@ -9,7 +9,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
-    database_url: str = "postgresql+psycopg://postgres:postgres@localhost:5432/nps"
+    database_url: str = "postgresql+psycopg://ua:ua@localhost:5433/nps"
     nps_excel_path: Path = PROJECT_ROOT / "NPS—VOC -4月 - PNPS.xlsx"
     default_llm_provider: str = "fake"
     deepseek_api_key: str = ""

@@ -43,6 +43,7 @@ def demo_survey_path() -> SurveyPathResponse:
                 }
                 for edge in structure.edges
                 if edge.source_display_name in node_ids and edge.target_display_name in node_ids
+                and edge.edge_type == "branch_condition"
             ],
         )
     except Exception:

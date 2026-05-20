@@ -10,6 +10,17 @@ class BusinessMonthSummary(BaseModel):
     response_count: int
 
 
+class BusinessFilterOption(BaseModel):
+    value: str
+    count: int
+
+
+class BusinessFilterSection(BaseModel):
+    key: str
+    label: str
+    options: list[BusinessFilterOption]
+
+
 class BusinessGroupSummary(BaseModel):
     group_id: str
     group_code: str
@@ -23,6 +34,44 @@ class BusinessGroupSummary(BaseModel):
     ordinal: int
     reached_count: int = 0
     answered_count: int = 0
+
+
+class BusinessNpsMetric(BaseModel):
+    month: str
+    sample_count: int = 0
+    promoter_count: int = 0
+    passive_count: int = 0
+    detractor_count: int = 0
+    promoter_rate: float = 0
+    passive_rate: float = 0
+    detractor_rate: float = 0
+    nps: int | None = None
+    mean_score: float | None = None
+
+
+class BusinessChildNpsRow(BaseModel):
+    group_id: str
+    group_code: str
+    name: str
+    group_kind: str
+    business_domain: str
+    months: list[BusinessNpsMetric]
+
+
+class BusinessGroupNpsSummary(BaseModel):
+    group_id: str
+    group_code: str
+    name: str
+    selected_month: str
+    current: BusinessNpsMetric
+    trend: list[BusinessNpsMetric]
+    children: list[BusinessChildNpsRow]
+
+
+class BusinessNpsCatalog(BaseModel):
+    selected_month: str
+    months: list[str]
+    groups: list[BusinessGroupNpsSummary]
 
 
 class BusinessFieldSummary(BaseModel):

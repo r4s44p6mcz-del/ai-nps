@@ -141,7 +141,9 @@ class WorkbenchService:
         nodes = self.list_questions(scope_id)
         with self.session_factory() as session:
             edges = session.scalars(
-                select(QuestionEdge).where(QuestionEdge.survey_version_id == scope.survey_version_id)
+                select(QuestionEdge)
+                .where(QuestionEdge.survey_version_id == scope.survey_version_id)
+                .where(QuestionEdge.edge_type == "branch_condition")
             ).all()
         return SurveyTreeResponse(
             scope=scope,

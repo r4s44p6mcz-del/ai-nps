@@ -22,7 +22,7 @@ import type {
   SurveyTreeResponse,
 } from "./types/workbench";
 
-const API_BASE = "http://127.0.0.1:8000";
+const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "http://127.0.0.1:8000";
 
 export type SurveyPath = {
   nodes: Array<{ id: string; label: string }>;
@@ -79,6 +79,215 @@ async function fetchJson<T>(path: string, errorMessage: string): Promise<T> {
   const response = await fetch(`${API_BASE}${path}`);
   if (!response.ok) throw new Error(errorMessage);
   return response.json() as Promise<T>;
+}
+
+export type BusinessMonthSummary = {
+  period_key: string;
+  response_count: number;
+};
+
+export type BusinessFilterKey = "vehicle_model" | "region" | "platform_type" | "gender";
+
+export type BusinessFilterParams = Partial<Record<BusinessFilterKey, string>>;
+
+export type BusinessFilterOption = {
+  value: string;
+  count: number;
+};
+
+export type BusinessFilterSection = {
+  key: BusinessFilterKey;
+  label: string;
+  options: BusinessFilterOption[];
+};
+
+export type BusinessGroupSummary = {
+  group_id: string;
+  group_code: string;
+  name: string;
+  group_kind: string;
+  business_domain: string;
+  parent_group_id?: string | null;
+  parent_group_code?: string | null;
+  group_path: string[];
+  depth: number;
+  ordinal: number;
+  reached_count: number;
+  answered_count: number;
+};
+
+export type BusinessFieldSummary = {
+  field_id: string;
+  field_code: string;
+  group_id: string;
+  field_collection: string;
+  field_role: string;
+  question_intent?: string | null;
+  answer_type: string;
+  source_column_letter: string;
+  source_column_index: number;
+  source_column_name: string;
+  parser: Record<string, unknown>;
+  ordinal: number;
+};
+
+export type BusinessGroupResponseRow = {
+  survey_dispatch_id: string;
+  submitted_month: string;
+  reach_state: string;
+  answer_state: string;
+  field_values?: Record<string, string | number | null>;
+};
+
+export type BusinessNpsMetric = {
+  month: string;
+  sample_count: number;
+  promoter_count: number;
+  passive_count: number;
+  detractor_count: number;
+  promoter_rate: number;
+  passive_rate: number;
+  detractor_rate: number;
+  nps?: number | null;
+  mean_score?: number | null;
+};
+
+export type BusinessChildNpsRow = {
+  group_id: string;
+  group_code: string;
+  name: string;
+  group_kind: string;
+  business_domain: string;
+  months: BusinessNpsMetric[];
+};
+
+export type BusinessGroupNpsSummary = {
+  group_id: string;
+  group_code: string;
+  name: string;
+  selected_month: string;
+  current: BusinessNpsMetric;
+  trend: BusinessNpsMetric[];
+  children: BusinessChildNpsRow[];
+};
+
+export type BusinessNpsCatalog = {
+  selected_month: string;
+  months: string[];
+  groups: BusinessGroupNpsSummary[];
+};
+
+export type BusinessResponseTrace = {
+  survey_dispatch_id: string;
+  source: Record<string, unknown>;
+  attributes: Record<string, unknown>;
+  group_states: Array<Record<string, unknown>>;
+  field_states: Array<Record<string, unknown>>;
+  answers: Array<Record<string, unknown>>;
+};
+
+const BUSINESS_FILTER_KEYS: BusinessFilterKey[] = [
+  "vehicle_model",
+  "region",
+  "platform_type",
+  "gender",
+];
+
+function appendBusinessFilters(search: URLSearchParams, filters?: BusinessFilterParams) {
+  if (!filters) return;
+  BUSINESS_FILTER_KEYS.forEach((key) => {
+    const value = filters[key];
+    if (value) search.set(key, value);
+  });
+}
+
+export function fetchBusinessMonths() {
+  return fetchJson<BusinessMonthSummary[]>("/api/business/months", "Failed to fetch months");
+}
+
+export function fetchBusinessFilterOptions(params?: { month?: string }) {
+  const search = new URLSearchParams();
+  if (params?.month) search.set("month", params.month);
+  const suffix = search.toString() ? `?${search.toString()}` : "";
+  return fetchJson<BusinessFilterSection[]>(
+    `/api/business/filter-options${suffix}`,
+    "Failed to fetch business filters",
+  );
+}
+
+export function fetchBusinessGroups(
+  params?: BusinessFilterParams & { month?: string; kind?: string },
+) {
+  const search = new URLSearchParams();
+  if (params?.month) search.set("month", params.month);
+  if (params?.kind) search.set("kind", params.kind);
+  appendBusinessFilters(search, params);
+  const suffix = search.toString() ? `?${search.toString()}` : "";
+  return fetchJson<BusinessGroupSummary[]>(
+    `/api/business/groups${suffix}`,
+    "Failed to fetch business groups",
+  );
+}
+
+export function fetchBusinessGroupFields(groupId: string) {
+  return fetchJson<BusinessFieldSummary[]>(
+    `/api/business/groups/${encodeURIComponent(groupId)}/fields`,
+    "Failed to fetch business group fields",
+  );
+}
+
+export function fetchBusinessGroupNpsSummary(
+  groupId: string,
+  params: BusinessFilterParams & { month: string },
+) {
+  const search = new URLSearchParams();
+  search.set("month", params.month);
+  appendBusinessFilters(search, params);
+  return fetchJson<BusinessGroupNpsSummary>(
+    `/api/business/groups/${encodeURIComponent(groupId)}/nps?${search.toString()}`,
+    "Failed to fetch business group NPS summary",
+  );
+}
+
+export function fetchBusinessNpsCatalog(params: BusinessFilterParams & { month: string }) {
+  const search = new URLSearchParams();
+  search.set("month", params.month);
+  appendBusinessFilters(search, params);
+  return fetchJson<BusinessNpsCatalog>(
+    `/api/business/nps-catalog?${search.toString()}`,
+    "Failed to fetch business NPS catalog",
+  );
+}
+
+export function fetchBusinessGroupResponses(
+  groupId: string,
+  params?: BusinessFilterParams & {
+    month?: string;
+    state?: string;
+    includeAnswers?: boolean;
+    limit?: number;
+    offset?: number;
+  },
+) {
+  const search = new URLSearchParams();
+  if (params?.month) search.set("month", params.month);
+  if (params?.state) search.set("state", params.state);
+  if (params?.includeAnswers) search.set("include_answers", "true");
+  if (params?.limit) search.set("limit", String(params.limit));
+  if (params?.offset) search.set("offset", String(params.offset));
+  appendBusinessFilters(search, params);
+  const suffix = search.toString() ? `?${search.toString()}` : "";
+  return fetchJson<BusinessGroupResponseRow[]>(
+    `/api/business/groups/${encodeURIComponent(groupId)}/responses${suffix}`,
+    "Failed to fetch business group responses",
+  );
+}
+
+export function fetchBusinessResponseTrace(surveyDispatchId: string) {
+  return fetchJson<BusinessResponseTrace>(
+    `/api/business/responses/${encodeURIComponent(surveyDispatchId)}/trace`,
+    "Failed to fetch business response trace",
+  );
 }
 
 export function fetchSurveyPath() {

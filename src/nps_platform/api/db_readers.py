@@ -59,6 +59,7 @@ def survey_path_from_db(database_url: str) -> SurveyPathResponse | None:
                 and target in by_display
                 and edge.source_question_id == by_display[source].id
                 and edge.target_question_id == by_display[target].id
+                and edge.edge_type == "branch_condition"
             ],
         )
 

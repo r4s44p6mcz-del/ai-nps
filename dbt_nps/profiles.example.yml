@@ -4,9 +4,9 @@ dbt_nps:
     dev:
       type: postgres
       host: localhost
-      user: postgres
-      password: postgres
-      port: 5432
+      user: ua
+      password: ua
+      port: 5433
       dbname: nps
       schema: dbt_nps
       threads: 4

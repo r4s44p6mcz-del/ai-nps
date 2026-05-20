@@ -14,10 +14,19 @@ pytest -q
 
 ## PostgreSQL
 
-Set `DATABASE_URL` before running migrations or imports:
+This repository includes a PostgreSQL-only Compose file for local development.
+It mirrors the current local connection contract so the same connection string
+works on different machines:
 
 ```bash
-export DATABASE_URL="postgresql+psycopg://postgres:postgres@localhost:5432/nps"
+cd /Users/yr/ai/nps
+docker compose up -d postgres
+```
+
+The database connection is:
+
+```bash
+postgresql+psycopg://ua:ua@localhost:5433/nps
 ```
 
 ## Phase 1 vertical slice
@@ -27,7 +36,6 @@ export DATABASE_URL="postgresql+psycopg://postgres:postgres@localhost:5432/nps"
 ```bash
 cd /Users/yr/ai/nps
 source "$HOME/.base-env/bin/activate"
-export DATABASE_URL="postgresql+psycopg://postgres:postgres@localhost:5432/nps"
 alembic upgrade head
 nps serve --host 127.0.0.1 --port 8000
 ```
